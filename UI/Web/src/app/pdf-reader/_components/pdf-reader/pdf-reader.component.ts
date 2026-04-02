@@ -34,8 +34,6 @@ import {PdfLayoutMode} from "../../../_models/preferences/pdf-layout-mode";
 import {PdfScrollMode} from "../../../_models/preferences/pdf-scroll-mode";
 import {PdfTheme} from "../../../_models/preferences/pdf-theme";
 import {PdfSpreadMode} from "../../../_models/preferences/pdf-spread-mode";
-import {PdfScrollModeTypePipe} from "../../_pipe/pdf-scroll-mode.pipe";
-import {PdfSpreadTypePipe} from "../../_pipe/pdf-spread-mode.pipe";
 import {ReadingProfile} from "../../../_models/preferences/reading-profiles";
 import {takeUntilDestroyed} from "@angular/core/rxjs-interop";
 import {KeyBindService} from "../../../_services/key-bind.service";
@@ -99,8 +97,7 @@ const READER_THEME_VARS = ['--reader-bg-color', '--reader-text-color', '--reader
   templateUrl: './pdf-reader.component.html',
   styleUrls: ['./pdf-reader.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgStyle, NgxExtendedPdfViewerModule, NgbTooltip, TranslocoDirective,
-    PdfScrollModeTypePipe, PdfSpreadTypePipe, ChapterCapComponent],
+  imports: [NgStyle, NgxExtendedPdfViewerModule, NgbTooltip, TranslocoDirective, ChapterCapComponent],
   providers: [ReaderProgressService, ReadingProfileSessionService],
 })
 export class PdfReaderComponent implements OnInit, OnDestroy {
@@ -214,10 +211,33 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
   protected scrollMode = signal<ScrollModeType>(ScrollModeType.vertical);
   protected spreadMode = signal<SpreadType>('off');
   protected isSearchOpen = signal(false);
+  /**
+   * Immersive mode hides the toolbar for a fullscreen-like experience.
+   * Works on iOS/iPadOS where the native Fullscreen API is not supported.
+   */
+  protected immersiveMode = signal(false);
+  /**
+   * Stores the zoom setting before entering immersive mode so it can be restored.
+   */
+  private previousZoomSetting: string | number = 'auto';
+  /**
+   * Tracks the actual numeric zoom factor for use by zoom buttons.
+   * Updated via zoomChange event.
+   */
+  private actualZoomPercent: number = 100;
+  /**
+   * Stores the page width at 100% zoom - used as reference for calculating current zoom.
+   * Captured when entering immersive mode from the current page width and scale.
+   */
+  private pageWidthAt100Percent: number = 0;
 
-  protected readonly canDownload = computed(() =>
-    this.accountService.hasDownloadRole()
-  );
+  /**
+   * Bound event handlers for cleanup.
+   */
+  private gestureStartHandler: ((e: Event) => void) | null = null;
+  private gestureChangeHandler: ((e: Event) => void) | null = null;
+  private touchStartHandler: ((e: TouchEvent) => void) | null = null;
+  private touchMoveHandler: ((e: TouchEvent) => void) | null = null;
 
   private readonly capsAllowed = computed(() => !this.isLoading() && this.scrollMode() !== ScrollModeType.page);
   protected readonly showStartCap = computed(() => this.capsAllowed() && this.prevChapter() !== null);
@@ -242,7 +262,7 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
           this.awaitingReaderInput = false;
           switch (e.target) {
             case KeyBindTarget.Escape:
-              this.exitReader();
+              this.handleEscape();
               break;
             case KeyBindTarget.PageRight:
               this.nextPage();
@@ -303,6 +323,11 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
     this.themeService.currentTheme$.pipe(take(1)).subscribe(theme => {
       this.themeService.setTheme(theme.name);
     });
+
+    // Restore pinch zoom if leaving while in immersive mode
+    if (this.immersiveMode()) {
+      this.enablePinchZoom();
+    }
 
     this.navService.showNavBar();
     this.navService.showSideNav();
@@ -374,6 +399,14 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
     const viewContainer = this.document.querySelector('#viewerContainer');
     if (viewContainer == null) return;
     this.scrollbarNeeded.set(viewContainer.scrollHeight > this.container()?.nativeElement?.clientHeight);
+  }
+
+  onZoomChange(zoom: string | number | undefined) {
+    // Track the actual numeric zoom for use by zoom buttons
+    if (typeof zoom === 'number') {
+      this.actualZoomPercent = zoom;
+    }
+    this.calcScrollbarNeeded();
   }
 
   convertPdfLayoutMode(mode: PdfLayoutMode) {
@@ -882,6 +915,14 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
      this.readerService.openShortcutModal(KEYBIND_TARGETS, true);
   }
 
+  handleEscape() {
+    if (this.immersiveMode()) {
+      this.toggleImmersiveMode();
+    } else {
+      this.exitReader();
+    }
+  }
+
   updateLoading(state: boolean) {
     this.isLoading.set(state);
   }
@@ -893,6 +934,181 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
 
   updateSearchOpen(event: boolean) {
      this.isSearchOpen.set(event);
+  }
+
+  toggleImmersiveMode() {
+    this.immersiveMode.update(v => !v);
+    const savedPage = this.currentPage();
+    const viewerContainer = this.document.querySelector('#viewerContainer');
+    const scrollRatio = viewerContainer ? viewerContainer.scrollTop / (viewerContainer.scrollHeight || 1) : 0;
+
+    if (this.immersiveMode()) {
+      // Save current zoom setting
+      this.previousZoomSetting = this.zoomSetting();
+      this.disablePinchZoom();
+    } else {
+      this.enablePinchZoom();
+    }
+
+    // Wait for the immersive layout to apply, then zoom and restore the position (longer delay for iOS)
+    setTimeout(() => {
+      this.applyZoom(this.immersiveMode() ? this.calculateFullWidthZoom() : this.previousZoomSetting);
+      this.goToPage(savedPage);
+      // Also restore scroll position ratio for iOS
+      if (viewerContainer) {
+        viewerContainer.scrollTop = scrollRatio * viewerContainer.scrollHeight;
+      }
+    }, 150);
+  }
+
+  /**
+   * Sets the zoom on the viewer directly. ngx-extended-pdf-viewer drops [zoom] changes made within
+   * 500ms of the previous scale change, so the binding alone loses quick successive zooms.
+   */
+  private applyZoom(zoom: string | number) {
+    this.zoomSetting.set(zoom);
+    if (typeof zoom === 'number') {
+      this.actualZoomPercent = zoom;
+    }
+
+    const viewer = this.getPdfViewer();
+    if (viewer) {
+      viewer.currentScaleValue = typeof zoom === 'number' ? zoom / 100 : zoom;
+    }
+  }
+
+  /**
+   * The zoom percentage at which the page fills the viewport width exactly ('page-width' leaves margins).
+   */
+  private calculateFullWidthZoom(): string | number {
+    const pageWidth = this.document.querySelector('.pdfViewer .page')?.getBoundingClientRect().width ?? 0;
+    const scale = this.getPdfViewer()?.currentScale ?? 0;
+    if (pageWidth <= 0 || scale <= 0) return 'page-width';
+
+    this.pageWidthAt100Percent = pageWidth / scale;
+    const viewportWidth = this.document.querySelector('#viewerContainer')?.clientWidth || window.innerWidth;
+    return Math.round((viewportWidth / this.pageWidthAt100Percent) * 10000) / 100;
+  }
+
+  /**
+   * Gets the current scale directly from PDF.js global.
+   */
+  private getScaleFromPdfJs(): number | null {
+    try {
+      const pdfViewerApp = (window as any)['PDFViewerApplication'];
+      const scale = pdfViewerApp?.pdfViewer?.currentScale;
+      if (typeof scale === 'number' && scale > 0) {
+        return scale;
+      }
+    } catch (e) {
+      // Ignore errors
+    }
+    return null;
+  }
+
+  /**
+   * Calculates zoom from PDF.js page viewport data.
+   * Compares current viewport width to the intrinsic page width at scale 1.
+   */
+  private calculateZoomFromPageViewport(): number | null {
+    try {
+      const pdfViewerApp = (window as any)['PDFViewerApplication'];
+      const pageView = pdfViewerApp?.pdfViewer?.getPageView(0);
+      if (!pageView) return null;
+
+      // Get the page's intrinsic width at scale 1
+      const pdfPage = pageView.pdfPage;
+      if (!pdfPage) return null;
+
+      const intrinsicViewport = pdfPage.getViewport({ scale: 1 });
+      if (!intrinsicViewport) return null;
+
+      const intrinsicWidth = intrinsicViewport.width;
+      if (!intrinsicWidth || intrinsicWidth <= 0) return null;
+
+      // Get the current viewport (at current scale)
+      const currentViewport = pageView.viewport;
+      if (!currentViewport) return null;
+
+      const currentWidth = currentViewport.width;
+      if (!currentWidth || currentWidth <= 0) return null;
+
+      // Calculate zoom: current scale = currentWidth / intrinsicWidth
+      const zoom = Math.round((currentWidth / intrinsicWidth) * 100);
+      return zoom > 0 ? zoom : null;
+    } catch (e) {
+      // Ignore errors
+    }
+    return null;
+  }
+
+  private disablePinchZoom() {
+    // Prevent Safari gesture events (pinch zoom)
+    this.gestureStartHandler = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    };
+    this.gestureChangeHandler = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    };
+
+    // Prevent multi-touch gestures
+    this.touchStartHandler = (e: TouchEvent) => {
+      if (e.touches.length > 1) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
+    this.touchMoveHandler = (e: TouchEvent) => {
+      if (e.touches.length > 1) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
+    // Add event listeners with capture phase to intercept early
+    const options = { passive: false, capture: true };
+    this.document.documentElement.addEventListener('gesturestart', this.gestureStartHandler, options);
+    this.document.documentElement.addEventListener('gesturechange', this.gestureChangeHandler, options);
+    this.document.documentElement.addEventListener('gestureend', this.gestureStartHandler, options);
+    this.document.documentElement.addEventListener('touchstart', this.touchStartHandler, options);
+    this.document.documentElement.addEventListener('touchmove', this.touchMoveHandler, options);
+
+    // Also add to document and body for extra coverage
+    this.document.addEventListener('gesturestart', this.gestureStartHandler, options);
+    this.document.addEventListener('gesturechange', this.gestureChangeHandler, options);
+    this.document.body.addEventListener('gesturestart', this.gestureStartHandler, options);
+    this.document.body.addEventListener('gesturechange', this.gestureChangeHandler, options);
+  }
+
+  private enablePinchZoom() {
+    const options = { passive: false, capture: true };
+
+    if (this.gestureStartHandler) {
+      this.document.documentElement.removeEventListener('gesturestart', this.gestureStartHandler, options);
+      this.document.documentElement.removeEventListener('gestureend', this.gestureStartHandler, options);
+      this.document.removeEventListener('gesturestart', this.gestureStartHandler, options);
+      this.document.body.removeEventListener('gesturestart', this.gestureStartHandler, options);
+      this.gestureStartHandler = null;
+    }
+    if (this.gestureChangeHandler) {
+      this.document.documentElement.removeEventListener('gesturechange', this.gestureChangeHandler, options);
+      this.document.removeEventListener('gesturechange', this.gestureChangeHandler, options);
+      this.document.body.removeEventListener('gesturechange', this.gestureChangeHandler, options);
+      this.gestureChangeHandler = null;
+    }
+    if (this.touchStartHandler) {
+      this.document.documentElement.removeEventListener('touchstart', this.touchStartHandler, options);
+      this.touchStartHandler = null;
+    }
+    if (this.touchMoveHandler) {
+      this.document.documentElement.removeEventListener('touchmove', this.touchMoveHandler, options);
+      this.touchMoveHandler = null;
+    }
   }
 
   prevPage() {
@@ -934,6 +1150,62 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
     viewer.scrollBy({top: direction * viewer.clientHeight});
   }
 
+  zoomIn() {
+    // Get current zoom - if page-width, calculate the actual numeric value
+    const currentZoom = this.getCurrentNumericZoom();
+    this.applyZoom(Math.min(currentZoom + 10, 400));
+  }
+
+  zoomOut() {
+    // Get current zoom - if page-width, calculate the actual numeric value
+    const currentZoom = this.getCurrentNumericZoom();
+    this.applyZoom(Math.max(currentZoom - 10, 25));
+  }
+
+  /**
+   * Gets the current numeric zoom value.
+   * If zoomSetting is already numeric, returns it directly.
+   * Otherwise calculates from the calibrated reference width or other methods.
+   */
+  private getCurrentNumericZoom(): number {
+    // If zoomSetting is already numeric, use it
+    const zoom = this.zoomSetting();
+    if (typeof zoom === 'number') {
+      return zoom;
+    }
+
+    // For string zoom settings like 'page-width', calculate from calibrated reference
+    // Method 1: Use the calibrated page width at 100% (most reliable)
+    if (this.pageWidthAt100Percent > 0) {
+      const pageElement = this.document.querySelector('.pdfViewer .page');
+      if (pageElement) {
+        const currentWidth = pageElement.getBoundingClientRect().width;
+        if (currentWidth > 0) {
+          return Math.round((currentWidth / this.pageWidthAt100Percent) * 100);
+        }
+      }
+    }
+
+    // Method 2: Use captured actualZoomPercent (if available)
+    if (this.actualZoomPercent && this.actualZoomPercent > 0) {
+      return this.actualZoomPercent;
+    }
+
+    // Method 3: Try PDF.js currentScale
+    const scale = this.getScaleFromPdfJs();
+    if (scale && scale > 0) {
+      return Math.round(scale * 100);
+    }
+
+    // Method 4: Calculate from page viewport
+    const viewportZoom = this.calculateZoomFromPageViewport();
+    if (viewportZoom && viewportZoom > 0) {
+      return viewportZoom;
+    }
+
+    // Final fallback
+    return 100;
+  }
 
   protected readonly Breakpoint = Breakpoint;
   protected readonly ScrollModeType = ScrollModeType;

@@ -3873,7 +3873,11 @@
         "first-page-alt": "{{manga-reader.first-page-tooltip}}",
         "prev-page-alt": "{{manga-reader.prev-page-tooltip}}",
         "next-page-alt": "{{manga-reader.next-page-tooltip}}",
-        "last-page-alt": "{{manga-reader.last-page-tooltip}}"
+        "last-page-alt": "{{manga-reader.last-page-tooltip}}",
+        "immersive-mode-alt": "Immersive Mode",
+        "exit-immersive-alt": "Exit Immersive Mode",
+        "zoom-in-alt": "Zoom In",
+        "zoom-out-alt": "Zoom Out"
     },
 
     "chapter-cap": {
