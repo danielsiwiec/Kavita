@@ -57,6 +57,7 @@ import {ReaderProgressService} from '../../../_services/reader-progress.service'
 import {PrefetchChapterInfo} from "../../../_models/readers/prefetch-chapterinfo";
 import {ChapterCapComponent} from "../../../shared/_components/chapter-cap/chapter-cap.component";
 import {ChapterCapInfo} from "../../../_models/readers/chapter-cap-info";
+import {FileCacheService} from "../../../_services/file-cache.service";
 
 const KEYBIND_TARGETS = [
   {keyBindTarget: KeyBindTarget.PageLeft, description: 'prev-page'},
@@ -122,6 +123,7 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
   private readonly pdfViewerService = inject(NgxExtendedPdfViewerService);
   private readonly pdfNotificationService = inject(PDFNotificationService);
   protected readonly breakpointService = inject(BreakpointService);
+  private readonly fileCacheService = inject(FileCacheService);
 
 
   readonly container = viewChild.required<ElementRef>('container');
@@ -194,7 +196,10 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
   protected readonly backgroundColor = computed(() => THEME_COLORS[this.theme()].background);
   protected readonly fontColor = computed(() => THEME_COLORS[this.theme()].font);
 
-  protected readonly pdfSrc = computed(() => this.readerService.downloadPdf(this.chapterId()));
+  /**
+   * PDF source - an ArrayBuffer (from the local file cache) or a URL string (streams from the server). See loadPdf
+   */
+  protected readonly pdfSrc = signal<string | ArrayBuffer | undefined>(undefined);
 
   /**
    * True if Preferences.DataSaver is true
@@ -477,6 +482,7 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
     this.calcScrollbarNeeded();
 
     const chapterId = this.chapterId();
+    this.loadPdf(chapterId);
     forkJoin({
       info: this.bookService.getBookInfo(chapterId),
       progress: this.readerService.getProgress(chapterId),
@@ -553,6 +559,40 @@ export class PdfReaderComponent implements OnInit, OnDestroy {
   private replaceReaderUrl() {
     this.readerService.replaceReaderUrl(this.libraryId, this.seriesId, this.chapterId(), MangaFormat.PDF,
       this.incognitoMode(), this.readingListMode, this.readingListId);
+  }
+
+  private async loadPdf(chapterId: number): Promise<void> {
+    const cacheKey = `pdf:${chapterId}`;
+
+    // Try cache first
+    try {
+      const cached = await this.fileCacheService.get(cacheKey);
+      if (cached) {
+        const buffer = await cached.arrayBuffer();
+        // The reader may have swapped chapters while the cache was read
+        if (chapterId !== this.chapterId()) return;
+        this.pdfSrc.set(buffer);
+        return;
+      }
+    } catch (e) {
+      // IndexedDB unavailable, fall through to network
+    }
+
+    if (chapterId !== this.chapterId()) return;
+
+    // Cache miss: use URL for immediate streaming (original behavior)
+    this.pdfSrc.set(this.readerService.downloadPdf(chapterId));
+
+    // Fetch blob in background for caching (doesn't affect current render)
+    this.readerService.downloadPdfBlob(chapterId).subscribe({
+      next: async (blob) => {
+        try {
+          await this.fileCacheService.put(cacheKey, blob, 'application/pdf');
+        } catch (e) {
+          // Caching failed (quota, etc.) - not fatal
+        }
+      }
+    });
   }
 
   /**
