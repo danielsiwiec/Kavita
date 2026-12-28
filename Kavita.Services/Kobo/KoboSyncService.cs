@@ -1162,7 +1162,7 @@ public class KoboSyncService(
         return pageTocs.Count > 0 ? pageTocs[0].Title : string.Empty;
     }
 
-    private static string? BuildComment(string? noteText)
+    internal static string? BuildComment(string? noteText)
     {
         if (string.IsNullOrWhiteSpace(noteText)) return null;
 
@@ -1172,7 +1172,7 @@ public class KoboSyncService(
         });
     }
 
-    private static string? BuildCommentHtml(string? noteText)
+    internal static string? BuildCommentHtml(string? noteText)
     {
         return string.IsNullOrWhiteSpace(noteText) ? null : $"<p>{HtmlEncoder.Default.Encode(noteText)}</p>";
     }

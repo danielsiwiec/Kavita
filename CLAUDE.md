@@ -816,3 +816,37 @@ A book in progress is never at 100%, because KOReader would take that as the end
 
 - **A column for the percentage**: needs a migration, which conflicts with upstream's on every rebase
 - **Changing `PagesRead` in the API**: it is the position, see above
+
+### Highlights from KOReader
+
+**Purpose:** Highlights and notes made in KOReader show up in Kavita, in the text of its book reader and under Annotations. KOReader's progress sync leaves them out, and its own export has no positions and only knows fixed services.
+
+**Files Added:**
+- `KOReader/kavitahighlights.koplugin/` - the plugin for KOReader, to be copied to its `plugins` directory. `KOReader/test.lua` tests it without KOReader
+- `Kavita.Server/Controllers/KoreaderHighlightController.cs` - `PUT api/koreader/{apiKey}/syncs/highlights`
+- `Kavita.Services/KoreaderHighlightService.cs`, `Kavita.API/Services/IKoreaderHighlightService.cs`, `Kavita.Models/DTOs/Koreader/KoreaderHighlightsDto.cs`
+- `Kavita.Services/Helpers/KoreaderHighlightHelper.cs` - finds a highlight in the text
+- `Kavita.Services.Tests`: `KoreaderHighlightServiceTests.cs`, `Helpers/KoreaderHighlightHelperTests.cs`
+
+**Files Modified (upstream files, kept to a few lines each):**
+- `Kavita.Services/Kobo/KoboSyncService.cs` - `BuildComment()` and `BuildCommentHtml()` are `internal`, to be used here as well
+- `Kavita.Services/Extensions/ApplicationServiceExtensions.cs`
+
+#### How It Works
+
+1. The plugin runs when a book is closed and when the device goes to sleep. It sends what is new, changed or deleted since the last time, with the address and key from KOReader's Progress sync. Without Wi-Fi the book waits until there is some.
+2. Kavita looks for the letters of the highlight, starting at KOReader's position, and saves an ordinary annotation. Its reader draws an annotation by looking for the text between two elements, so these and the text have to be the way Kavita reads the book, which is not always KOReader's.
+3. The id is `koreader-` and the time the highlight was made, in the field for Kobo ids. **Only annotations with this prefix are ever changed or deleted**, so there is no migration, and Kavita's own highlights are safe.
+
+A highlight whose text is not found, because it was edited in KOReader or is outside of any paragraph, is saved as well, but then only shows in lists. In 147 books from the library, 682 of 683 random passages were drawn exactly.
+
+What was sent is kept in KOReader's settings of that book. If KOReader loses these it loses the highlights with them, and then nothing is taken for deleted. A comment written in Kavita stays until the note itself changes in KOReader.
+
+Test the plugin with `docker run --rm -v $PWD/KOReader:/p -w /p alpine sh -c "apk add -q luajit && luajit test.lua"`.
+
+**Known gaps:** Nothing goes back to KOReader. PDFs are left out, as Kavita has no highlights in them. If the same words come up twice in a paragraph, Kavita's reader marks the first.
+
+#### Why Not These Approaches
+
+- **Sending all highlights every time**: Kavita could not tell a deleted highlight from a book that was opened on a new device, and would undo changes made in Kavita
+- **Hardcover's journal**: has no positions, and is public if the profile is
