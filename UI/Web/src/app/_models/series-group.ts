@@ -14,4 +14,5 @@ export interface SeriesGroup {
     format: MangaFormat;
     id: number;  // This is UI only, sent from backend but has no relation to any entity
     count: number;
+    userRating: number;
 }

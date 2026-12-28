@@ -729,3 +729,19 @@ Settings > Customize > Smart Filters.
 - **Best Rated goes to the top of the home page by itself**, but only when its filter is new, so the user can move or remove it. It has all series the user or the Hardcover sync rated, best first, and exists as soon as there is one. Genre filters are not added to the home page.
 - The filters are updated once a day and after every genre sync. One whose genre is still popular is kept, so it stays on the home page. It gets the current Id of its genre, because a genre that is no longer used is deleted and gets another Id later.
 - Turning it off leaves the filters to the user, who can change them again.
+
+### Ratings on Tiles
+
+**Purpose:** Shows the rating of series and books on their tiles, on the home page and everywhere else, out of 5 like on the detail pages. It is Kavita's own rating of the logged-in user, which the Hardcover sync fills with averages. Tiles without a rating show nothing. No setting, and no Kavita+ needed.
+
+**Files Added:**
+- `Kavita.Database.Tests/Repositories/TileRatingTests.cs`
+
+**Files Modified (upstream files, kept to a few lines each):**
+- `UI/Web`: `entity-card.component.ts`, `entity-card.component.html`, `entity-card.component.scss`, `en.json` - the badge
+- `UI/Web`: `card-configuration.ts`, `card-config-factory.service.ts` - `ratingFunc`, which tells where each kind of tile has its rating
+- `UI/Web`: `chapter.ts`, `series-group.ts` - `userRating`
+- `Kavita.Models/DTOs/ChapterDto.cs`, `Kavita.Models/AutoMapper/AutoMapperChapterProfile.cs` - books in a series had no rating in the API
+- `Kavita.Models/DTOs/Dashboard/GroupedSeriesDto.cs`, `Kavita.Database/Repositories/SeriesRepository.cs` - neither had Recently Updated Series
+
+A volume shows the average of its rated books. Collections, reading lists and bookmarks have no rating.

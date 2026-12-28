@@ -57,6 +57,14 @@
         </div>
       }
 
+      @if (rating() > 0) {
+        <span class="rating-badge badge rounded-pill">
+          <i class="fa-solid fa-star" aria-hidden="true"></i>
+          <span class="visually-hidden">{{ t('rating') }}</span>
+          {{ rating() | number:'1.1-1' }}
+        </span>
+      }
+
       <div class="progress-banner">
         @if (entityProgress.pagesRead > 0 &&
         entityProgress.pagesRead < entityProgress.pages &&

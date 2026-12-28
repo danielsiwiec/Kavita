@@ -164,6 +164,11 @@ export class EntityCardComponent<T> implements OnInit {
     this.config().countFunc?.(this.data()) ?? 0
   );
 
+  /** Rating out of 5 (0 hides it) */
+  protected readonly rating: Signal<number> = computed(() =>
+    this.config().ratingFunc?.(this.data()) ?? 0
+  );
+
   /** Whether to show error banner */
   protected readonly showError: Signal<boolean> = computed(() =>
     this.config().showErrorFunc?.(this.data()) ?? this.progress().pages === 0

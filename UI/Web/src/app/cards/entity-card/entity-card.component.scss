@@ -344,6 +344,26 @@
   z-index: 10;
 }
 
+.rating-badge {
+  position: absolute;
+  bottom: calc(var(--card-progress-height, 5px) + 0.35rem);
+  right: 0.35rem;
+  z-index: 10;
+  background-color: rgba(0, 0, 0, 0.75);
+  color: white;
+  font-size: 0.75rem;
+  pointer-events: none;
+
+  i {
+    color: var(--rating-star-color);
+  }
+}
+
+// The full title covers the bottom of the cover
+.overlay:hover:has(+ .meta-title) .rating-badge {
+  bottom: 4rem;
+}
+
 .read-btn {
   margin-top: 0;
   font-size: 0.8125rem;

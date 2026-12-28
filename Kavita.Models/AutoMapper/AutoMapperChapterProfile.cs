@@ -68,6 +68,12 @@ internal static class AutoMapperChapterProfileBaseExtensions
                         .Where(p => p.AppUserId == userId)
                         .Select(p => (int?)p.TotalReads)
                         .FirstOrDefault() ?? 0))
+            .ForMember(dest => dest.UserRating,
+                opt => opt.MapFrom(src =>
+                    src.Ratings
+                        .Where(r => r.AppUserId == userId)
+                        .Select(r => (float?)r.Rating)
+                        .FirstOrDefault() ?? 0f))
 
             // People mappings by role
             .ForMember(dest => dest.Writers,

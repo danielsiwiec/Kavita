@@ -2273,6 +2273,7 @@
 
     "card-item": {
         "cannot-read": "Cannot Read",
+        "rating": "Rating",
         "select": "Select",
         "read": "read"
     },

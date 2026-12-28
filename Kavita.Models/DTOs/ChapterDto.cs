@@ -51,6 +51,11 @@ public class ChapterDto : IHasReadTimeEstimate, IHasMetadataIds, IHasCoverImageD
     /// <remarks>Calculated at API-time</remarks>
     public int TotalReads { get; set; }
     /// <summary>
+    /// Rating of the logged-in user. 0 without one
+    /// </summary>
+    /// <remarks>Calculated at API-time</remarks>
+    public float UserRating { get; set; }
+    /// <summary>
     /// The last time a chapter was read by current authenticated user
     /// </summary>
     public DateTime LastReadingProgressUtc { get; set; }

@@ -59,6 +59,10 @@ export interface Chapter extends IHasCast, IHasReadingTime, IHasCover, IHasProgr
    */
   totalCount: number;
   totalReads: number;
+  /**
+   * Rating of the logged-in user, 0 without one
+   */
+  userRating: number;
 
   aniListId: number;
   malId: number;

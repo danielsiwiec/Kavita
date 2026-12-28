@@ -55,6 +55,9 @@ export interface BaseCardConfiguration<T> {
   /** Returns count for the badge (e.g., volume count, file count). 0 or 1 hides the badge. */
   countFunc?: (entity: T) => number;
 
+  /** Returns the rating shown over the cover, from 0 to 5 stars. 0 hides it */
+  ratingFunc?: (entity: T) => number;
+
   /** Returns true to show the error banner ("cannot read"). Default: pages === 0 */
   showErrorFunc?: (entity: T) => boolean;
 

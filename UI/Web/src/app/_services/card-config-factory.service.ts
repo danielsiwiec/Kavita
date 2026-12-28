@@ -103,6 +103,7 @@ export class CardConfigFactory {
 
       formatBadgeFunc: (s) => s.format,
       countFunc: () => 0,
+      ratingFunc: (s) => s.userRating,
       showErrorFunc: (s) => s.pages === 0,
       ariaLabelFunc: (s) => s.name,
 
@@ -149,6 +150,7 @@ export class CardConfigFactory {
 
       formatBadgeFunc: (s) => s.series.format,
       countFunc: () => 0,
+      ratingFunc: (s) => s.series.userRating,
       showErrorFunc: (s) => s.series.pages === 0,
       ariaLabelFunc: (s) => s.series.name,
 
@@ -223,6 +225,7 @@ export class CardConfigFactory {
 
       formatBadgeFunc: () => null,
       countFunc: (c) => c.files?.length > 1 && c.files[0].format !== MangaFormat.IMAGE ? c.files.length : 0,
+      ratingFunc: (c) => c.userRating,
       showErrorFunc: (c) => {
         const wrapper = params?.overrides as unknown as ChapterCardEntity;
         return c.pages === 0 && !wrapper?.suppressArchiveWarning;
@@ -284,6 +287,10 @@ export class CardConfigFactory {
         .filter(c => c.minNumber === LooseLeafOrDefaultNumber)
         .flatMap(c => c.files)
         .length,
+      ratingFunc: (v) => {
+        const ratings = (v?.chapters || []).map(c => c.userRating).filter(r => r > 0);
+        return ratings.reduce((sum, r) => sum + r, 0) / Math.max(ratings.length, 1);
+      },
       showErrorFunc: (v) => v.pages === 0,
       ariaLabelFunc: (v) => v.name,
 
@@ -418,6 +425,7 @@ export class CardConfigFactory {
 
       formatBadgeFunc: (s) => s.format,
       countFunc: (s) => s.count,
+      ratingFunc: (s) => s.userRating,
       showErrorFunc: (s) => false,
       ariaLabelFunc: (s) => s.seriesName,
 

@@ -1202,6 +1202,12 @@ public class SeriesRepository(DataContext context, IMapper mapper) : ISeriesRepo
             }
         }
 
+        var ratings = context.AppUserRating.Where(r => r.AppUserId == userId && seriesMap.Keys.Contains(r.SeriesId));
+        foreach (var rating in await ratings.Select(r => new { r.SeriesId, r.Rating }).ToListAsync(ct))
+        {
+            seriesMap[rating.SeriesId].UserRating = rating.Rating;
+        }
+
         return seriesMap.Values.ToList();
     }
 

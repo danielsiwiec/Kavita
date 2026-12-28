@@ -33,4 +33,8 @@ public sealed record GroupedSeriesDto
     /// Number of items that are updated. This provides a sort of grouping when multiple chapters are added per Volume/Series
     /// </summary>
     public int Count { get; set; }
+    /// <summary>
+    /// Rating of the logged-in user. 0 without one
+    /// </summary>
+    public float UserRating { get; set; }
 }
