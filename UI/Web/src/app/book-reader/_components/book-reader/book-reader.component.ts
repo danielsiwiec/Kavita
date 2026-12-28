@@ -59,6 +59,7 @@ import {BreakpointService} from "../../../_services/breakpoint.service";
 import {KavitaTitleStrategy} from "../../../_services/kavita-title.strategy";
 import {EntityTitleService} from "../../../_services/entity-title.service";
 import {CHAPTER_ID_DOESNT_EXIST, CHAPTER_ID_NOT_FETCHED, ReaderService} from "../../../_services/reader.service";
+import {BookProgressService} from "../../../_services/book-progress.service";
 import {ReaderProgressService} from '../../../_services/reader-progress.service';
 import {NavService} from "../../../_services/nav.service";
 import {Chapter} from "../../../_models/chapter";
@@ -150,6 +151,7 @@ export class BookReaderComponent implements OnInit, AfterViewInit, OnDestroy, Af
   private readonly router = inject(Router);
   private readonly seriesService = inject(SeriesService);
   private readonly readerService = inject(ReaderService);
+  private readonly bookProgress = inject(BookProgressService);
   private readonly readerProgressService = inject(ReaderProgressService);
   private readonly profileSession = inject(ReadingProfileSessionService);
   private readonly epubHighlightService = inject(EpubHighlightService);
@@ -416,6 +418,9 @@ export class BookReaderComponent implements OnInit, AfterViewInit, OnDestroy, Af
   protected verticalBookContentWidth!: Signal<string>;
   protected virtualizedPageNum!: Signal<number>;
   protected virtualizedMaxPages!: Signal<number>;
+  /** Incognito reading isn't saved, so the server doesn't know how far that is */
+  protected completion = computed(() => (this.incognitoMode() ? undefined : this.bookProgress.percentage(this.chapterId))
+    ?? this.virtualizedPageNum() / this.virtualizedMaxPages());
   protected bookContentPaddingBottom = computed(() => {
     const layoutMode = this.layoutMode();
     if (layoutMode !== BookPageLayoutMode.Default) return '0px';

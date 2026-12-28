@@ -5,6 +5,7 @@ using Kavita.Database.Tests;
 using Kavita.Models.Builders;
 using Kavita.Models.DTOs.Koreader;
 using Kavita.Models.DTOs.Progress;
+using Kavita.Models.Entities;
 using Kavita.Models.Entities.Enums;
 using Kavita.Models.Entities.Progress;
 using Kavita.Services.Builders;
@@ -19,6 +20,7 @@ public class KoreaderServiceTests(ITestOutputHelper outputHelper) : AbstractDbTe
     private const string Hash = "0123456789ABCDEF0123456789ABCDEF";
     private const int Pages = 20;
     private readonly IReaderService _readerService = Substitute.For<IReaderService>();
+    private readonly IBookProgressService _bookProgressService = Substitute.For<IBookProgressService>();
 
     [Theory]
     [InlineData(MangaFormat.Epub, "/body/DocFragment[20]/body/p[1]/text().0")]
@@ -79,6 +81,26 @@ public class KoreaderServiceTests(ITestOutputHelper outputHelper) : AbstractDbTe
         Assert.Equal(expectedPercentage, progress.percentage);
     }
 
+    [Fact]
+    public async Task GetProgress_SendsHowFarTheUserReallyIs()
+    {
+        var (service, context, userId) = await Setup(MangaFormat.Epub);
+        var chapter = context.Chapter.Single();
+        var volume = context.Volume.Single();
+        context.AppUserProgresses.Add(new AppUserProgress
+        {
+            AppUserId = userId, ChapterId = chapter.Id, VolumeId = volume.Id, SeriesId = volume.SeriesId, LibraryId = context.Series.Single().LibraryId,
+            PagesRead = 10
+        });
+        await context.SaveChangesAsync();
+        _bookProgressService.GetPercentage(Arg.Is<ProgressDto>(p => p.PageNum == 10), userId, Arg.Any<MangaFile>(), Arg.Any<CancellationToken>())
+            .Returns(0.0512f);
+
+        var progress = await service.GetProgress(Hash.ToLowerInvariant(), userId);
+
+        Assert.Equal(0.0512f, progress.percentage);
+    }
+
     private async Task<ProgressDto> Save(KoreaderService service, int userId, string position, float percentage)
     {
         ProgressDto? saved = null;
@@ -103,6 +125,6 @@ public class KoreaderServiceTests(ITestOutputHelper outputHelper) : AbstractDbTe
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
 
-        return (new KoreaderService(_readerService, unitOfWork, Substitute.For<ILocalizationService>(), Substitute.For<ILogger<KoreaderService>>()), context, user.Id);
+        return (new KoreaderService(_readerService, _bookProgressService, unitOfWork, Substitute.For<ILocalizationService>(), Substitute.For<ILogger<KoreaderService>>()), context, user.Id);
     }
 }

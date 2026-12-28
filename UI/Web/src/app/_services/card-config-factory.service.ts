@@ -27,6 +27,7 @@ import {RelatedSeriesPair} from "../_single-module/related-tab/related-tab.compo
 import {ActionItem} from "../_models/actionables/action-item";
 import {SeriesGroup} from "../_models/series-group";
 import {AccountService} from "./account.service";
+import {BookProgressService} from "./book-progress.service";
 import {Action} from "../_models/actionables/action";
 
 export interface ConfigCardFactoryBaseParameters<T> {
@@ -73,6 +74,7 @@ export class CardConfigFactory {
   private readonly relationshipPipe = new RelationshipPipe();
   private readonly entityTitleService = inject(EntityTitleService);
   private readonly accountService = inject(AccountService);
+  private readonly bookProgress = inject(BookProgressService);
 
   /**
    * Creates configuration for Series cards
@@ -99,7 +101,7 @@ export class CardConfigFactory {
       titleTemplate: params?.titleRef,
       metaTitleTemplate: params?.metaTitleRef,
       tooltipFunc: (s) => s.name,
-      progressFunc: (s) => ({ pages: s.pages, pagesRead: s.pagesRead }),
+      progressFunc: (s) => this.bookProgress.exact('series', s.id, s),
 
       formatBadgeFunc: (s) => s.format,
       countFunc: () => 0,
@@ -143,7 +145,7 @@ export class CardConfigFactory {
         return s.series.localizedName || s.series.name;
       },
       tooltipFunc: (s) => s.series.name,
-      progressFunc: (s) => ({ pages: s.series.pages, pagesRead: s.series.pagesRead }),
+      progressFunc: (s) => this.bookProgress.exact('series', s.series.id, s.series),
 
       titleTemplate: params?.titleRef,
       metaTitleTemplate: params?.metaTitleRef,
@@ -177,7 +179,7 @@ export class CardConfigFactory {
       titleRouteParamsFunc: (s) => {return { bookmarkMode: true }},
       metaTitleFunc: (s, wrapper) => s.series!.name,
       tooltipFunc: (s) => s.series!.name,
-      progressFunc: (s) => ({ pages: s.series!.pages, pagesRead: s.series!.pagesRead }),
+      progressFunc: (s) => this.bookProgress.exact('series', s.series!.id, s.series!),
 
       titleTemplate: params?.titleRef,
       metaTitleTemplate: params?.metaTitleRef,
@@ -219,7 +221,7 @@ export class CardConfigFactory {
         return c.titleName || '';
       },
       tooltipFunc: (c) => c.titleName || c.title || (c.range === (LooseLeafOrDefaultNumber + '') ? '' : c.range),
-      progressFunc: (c) => ({ pages: c.pages, pagesRead: c.pagesRead }),
+      progressFunc: (c) => this.bookProgress.exact('chapter', c.id, c),
       titleTemplate: params?.titleRef,
       metaTitleTemplate: params?.metaTitleRef,
 
@@ -276,7 +278,7 @@ export class CardConfigFactory {
         return v.name;
       },
       tooltipFunc: (v) => v.name,
-      progressFunc: (v) => ({ pages: v.pages, pagesRead: v.pagesRead }),
+      progressFunc: (v) => this.bookProgress.exact('volume', v.id, v),
 
       titleTemplate: params?.titleRef,
       metaTitleTemplate: params?.metaTitleRef,

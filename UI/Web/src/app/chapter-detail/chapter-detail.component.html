@@ -9,7 +9,7 @@
     @if (chapterValue && seriesValue) {
       <div class="row mb-0 mb-xl-3 info-container">
         <div [ngClass]="mobileSeriesImgBackground === 'true' ? 'mobile-bg' : ''" class="image-container col-5 col-sm-12 col-md-12 col-lg-5 col-xl-2 col-xxl-2 col-xxxl-2 d-none d-sm-block mb-3 position-relative">
-          <app-cover-image [entity]="chapterValue" [coverImage]="imageService.getChapterCoverImage(chapterValue.id)" (read)="read()" />
+          <app-cover-image type="chapter" [entity]="chapterValue" [coverImage]="imageService.getChapterCoverImage(chapterValue.id)" (read)="read()" />
         </div>
         <div class="col-xl-10 col-lg-7 col-md-12 col-xs-12 col-sm-12">
           <h4 class="title mb-2">

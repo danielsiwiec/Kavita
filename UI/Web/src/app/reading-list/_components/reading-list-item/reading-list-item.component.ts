@@ -12,6 +12,7 @@ import {DefaultValuePipe} from "../../../_pipes/default-value.pipe";
 import {SafeHtmlPipe} from "../../../_pipes/safe-html.pipe";
 import {ImageService} from "../../../_services/image.service";
 import {ReadingListItem} from "../../../_models/reading-list/reading-list";
+import {BookProgressService} from "../../../_services/book-progress.service";
 
 @Component({
   selector: 'app-reading-list-item',
@@ -24,6 +25,7 @@ export class ReadingListItemComponent {
 
   protected readonly imageService = inject(ImageService);
   private readonly accountService = inject(AccountService);
+  private readonly bookProgress = inject(BookProgressService);
   private readonly safeHtmlPipe = new SafeHtmlPipe();
 
   item = input.required<ReadingListItem>();
@@ -52,6 +54,7 @@ export class ReadingListItemComponent {
 
   isUnread = computed(() => this.item().pagesRead === 0 && this.pages() > 0);
   isInProgress = computed(() => this.item().pagesRead > 0 && this.item().pagesRead < this.pages());
+  progress = computed(() => this.bookProgress.exact('chapter', this.item().chapterId, {pages: this.pages(), pagesRead: this.item().pagesRead}));
 
   blurEnabled = computed(() => !!this.accountService.userPreferences()?.blurUnreadSummaries);
   shouldBlur = computed(() => this.blurEnabled() && this.isUnread());

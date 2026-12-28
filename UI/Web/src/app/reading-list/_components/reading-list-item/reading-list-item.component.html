@@ -10,7 +10,7 @@
         }
         @if (isInProgress()) {
           <div class="progress-banner">
-            <ngb-progressbar type="primary" height="5px" [value]="item().pagesRead" [max]="pages()" />
+            <ngb-progressbar type="primary" height="5px" [value]="progress().pagesRead" [max]="pages()" />
           </div>
         }
         @if (!editMode()) {

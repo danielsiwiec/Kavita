@@ -15,7 +15,7 @@
       </div>
     </div>
 
-  @let data = entity();
+  @let data = progress();
   @if (data.pagesRead < data.pages && data.pagesRead > 0) {
     <div class="progress-banner series" ngbTooltip="{{(data.pagesRead / data.pages) * 100 | number:'1.0-1'}}%">
       <ngb-progressbar type="primary" [value]="data.pagesRead" [max]="data.pages" [showValue]="true" />

@@ -760,3 +760,37 @@ A volume shows the average of its rated books. Collections, reading lists and bo
 Only exactly 100% counts. With a lower limit Kavita would answer 100% to a KOReader that is at 99%, and KOReader would ask to jump to the end each time the book is opened.
 
 In KOReader's continuous view an EPUB never gets to 100%, because KOReader sends the top of the screen there. Page view, its default, does. Files with 0 pages keep the position, as before.
+
+### Real Progress in Books
+
+**Purpose:** Shows how far the user really is in an EPUB. Kavita's pages of an EPUB are its files, which can be a line or half of the book, so 5% into a book could show as 22%. Over 593 books that was 10 points off on average, and 87 at worst.
+
+**Files Added:**
+- `Kavita.Services/Reading/BookProgressService.cs`, `Kavita.API/Services/Reading/IBookProgressService.cs`, `Kavita.Models/DTOs/Progress/BookProgressDto.cs`
+- `Kavita.Server/Controllers/BookProgressController.cs` - `GET api/bookprogress`, the books in progress of the logged-in user
+- `Kavita.Services.Tests/BookProgressServiceTests.cs`
+- `UI/Web`: `book-progress.service.ts`, `book-progress.ts`
+
+**Files Modified (upstream files, kept to a few lines each):**
+- `Kavita.Services/KoreaderService.cs` - keeps the percentage KOReader sends, and sends it back
+- `Kavita.Services/Extensions/ApplicationServiceExtensions.cs`
+- `UI/Web`: `card-config-factory.service.ts`, `cover-image.component.*`, `reading-list-item.component.*`, `book-reader.component.*` - show it. `series-detail`, `volume-detail` and `chapter-detail.component.html` tell the cover what it shows
+
+#### How It Works
+
+1. KOReader's percentage is kept in `config/book-progress.json` with the position it belongs to. **It only counts while the user is still at that position**, so reading on in Kavita, or marking a book as (un)read, ends it without any extra code. Other formats use it as well.
+2. Without one, it is the share of the letters before the position. This is cached in memory.
+3. The UI loads the books in progress once, and again whenever progress is saved. `BookProgressService.exact()` then turns the pages read into a number that matches, just for showing it.
+
+`PagesRead` itself stays as it is, because it is also the position: Continue Reading, On Deck, the readers and the Kobo sync need it. So the filter on reading progress still counts files.
+
+KOReader asks "Sync to latest location?" unless it gets exactly the percentage it sent, so sending that back also ends this question for books read only there.
+
+A book in progress is never at 100%, because KOReader would take that as the end.
+
+**Known gap:** Kavita has no progress in the first file of a book, so one that is a single file is unread until it is finished.
+
+#### Why Not These Approaches
+
+- **A column for the percentage**: needs a migration, which conflicts with upstream's on every rebase
+- **Changing `PagesRead` in the API**: it is the position, see above

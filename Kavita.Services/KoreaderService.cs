@@ -16,6 +16,7 @@ namespace Kavita.Services;
 
 public class KoreaderService(
     IReaderService readerService,
+    IBookProgressService bookProgressService,
     IUnitOfWork unitOfWork,
     ILocalizationService localizationService,
     ILogger<KoreaderService> logger)
@@ -73,6 +74,9 @@ public class KoreaderService(
             reportedProgress.Sanitize(), userProgressDto.PageNum, userProgressDto.BookScrollId?.Sanitize() ?? string.Empty,
             userProgressDto.ChapterId, userProgressDto.SeriesId);
 
+        // Before the position, as saving that makes the UI ask for the percentage
+        await bookProgressService.SavePercentage(userProgressDto, userId, koreaderBookDto.percentage, ct);
+
         // Normal saving from kavita will be //body/h2[1]
         await readerService.SaveReadingProgress(userProgressDto, userId, ct: ct);
     }
@@ -98,6 +102,7 @@ public class KoreaderService(
         var progressDto = await unitOfWork.AppUserProgressRepository.GetUserProgressDtoAsync(file.ChapterId, userId, ct);
 
         var pagesRead = progressDto?.PageNum;
+        var percentage = pagesRead < file.Pages ? await bookProgressService.GetPercentage(progressDto!, userId, file, ct) : null;
         // KOReader can't open a page after the last one, which is where a finished book is
         if (pagesRead >= file.Pages && file.Pages > 0)
         {
@@ -117,6 +122,8 @@ public class KoreaderService(
             .WithDeviceId(settingsDto.InstallId, userId)
             .WithTimestamp(progressDto?.LastModifiedUtc)
             .Build();
+        // KOReader asks to jump to our position unless this is the percentage it sent
+        response.percentage = percentage ?? response.percentage;
 
         logger.LogDebug("Responding to KOReader with Page {PageNum}, Scroll Id: {ScrollId}, and Progress: {Progress}",
             progressDto?.PageNum, response.progress.Sanitize(), response.percentage);
