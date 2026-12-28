@@ -1,0 +1,141 @@
+<ng-container *transloco="let t; prefix: 'manage-hardcover'">
+  @if (key(); as key) {
+    <p>{{t('description')}}</p>
+
+    <div class="row g-0 mt-2">
+      <app-setting-item [title]="t('key-label')" labelId="hardcover-key" [(isEditMode)]="isEditing">
+        <ng-template #view>
+          {{key.hasKey ? '********' : null | defaultValue}}
+        </ng-template>
+        <ng-template #edit>
+          <div class="input-group">
+            <input id="hardcover-key" class="form-control" type="password" autocomplete="new-password" [formField]="formGroup.apiKey" (keydown.enter)="save()">
+            <button type="button" class="btn btn-primary" [disabled]="!canSave()" (click)="save()">{{t('save')}}</button>
+          </div>
+        </ng-template>
+      </app-setting-item>
+
+      <div class="text-muted mt-2">
+        <app-transloco-inject key="manage-hardcover.key-tooltip">
+          <ng-template translocoSlot="createLink">
+            <a [href]="CreateKeyUrl" target="_blank" rel="noopener noreferrer">{{t('create-key')}}</a>
+          </ng-template>
+        </app-transloco-inject>
+      </div>
+
+      <div class="mt-2" role="status">
+        @if (busy()) {
+          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>{{t('checking')}}
+        } @else {
+          @switch (key.status) {
+            @case (HardcoverKeyStatus.Accepted) {
+              <span class="text-success">{{t('status-accepted')}}</span>
+            }
+            @case (HardcoverKeyStatus.Rejected) {
+              <span class="text-danger">{{t('status-rejected')}}</span>
+            }
+            @case (HardcoverKeyStatus.MissingPermission) {
+              <span class="text-danger">{{t('status-missing-permission')}}</span>
+            }
+            @case (HardcoverKeyStatus.Unreachable) {
+              <span class="text-warning">{{t('status-unreachable')}}</span>
+            }
+          }
+          @if (notSaved()) {
+            {{t('not-saved')}}
+          }
+        }
+      </div>
+
+      @if (key.hasKey) {
+        <div class="mt-2">
+          <button type="button" class="btn btn-primary me-2" [disabled]="busy()" (click)="check()">{{t('check-key')}}</button>
+          <button type="button" class="btn btn-danger" [disabled]="busy()" (click)="remove()">{{t('remove-key')}}</button>
+        </div>
+      }
+    </div>
+
+    @if (sync(); as sync) {
+      @let params = {date: (sync.lastRunUtc | utcToLocalTime), checked: sync.checkedCount, total: sync.bookCount, found: sync.foundCount, rated: sync.ratedCount, genres: sync.genreCount};
+      <div class="row g-0 mt-4">
+        <app-setting-switch [title]="t('ratings-label')" [subtitle]="t('ratings-tooltip')" [control]="syncForm.syncRatings">
+          <ng-template>
+            <div class="form-check form-switch float-end">
+              <input type="checkbox" role="switch" class="form-check-input" [formField]="syncForm.syncRatings" (change)="saveSyncSettings()">
+            </div>
+          </ng-template>
+        </app-setting-switch>
+        @if (sync.settings.syncRatings && sync.lastRunUtc) {
+          <div class="mt-1">{{t('ratings-status', params)}}</div>
+        }
+      </div>
+
+      <div class="row g-0 mt-4">
+        <app-setting-switch [title]="t('genres-label')" [subtitle]="t('genres-tooltip')" [control]="syncForm.syncGenres">
+          <ng-template>
+            <div class="form-check form-switch float-end">
+              <input type="checkbox" role="switch" class="form-check-input" [formField]="syncForm.syncGenres" (change)="saveSyncSettings()">
+            </div>
+          </ng-template>
+        </app-setting-switch>
+        @if (sync.settings.syncGenres && sync.lastRunUtc) {
+          <div class="mt-1">{{t('genres-status', params)}}</div>
+        } @else if (!sync.settings.syncGenres && running() && sync.genreCount > 0) {
+          <div class="mt-1" role="status">{{t('genres-restoring')}}</div>
+        }
+      </div>
+
+      <div class="row g-0 mt-4">
+        <app-setting-switch [title]="t('want-to-read-label')" [subtitle]="t('want-to-read-tooltip')" [control]="syncForm.syncWantToRead">
+          <ng-template>
+            <div class="form-check form-switch float-end">
+              <input type="checkbox" role="switch" class="form-check-input" [formField]="syncForm.syncWantToRead" (change)="saveSyncSettings()">
+            </div>
+          </ng-template>
+        </app-setting-switch>
+        @if (sync.settings.syncWantToRead && sync.wantToRead; as result) {
+          <div class="mt-1" role="status">
+            @switch (result.result) {
+              @case (HardcoverWantToReadResult.Success) {
+                {{t('want-to-read-status', {shelf: result.shelfCount, matched: result.matchCount})}}
+                {{t('want-to-read-changes', result)}}
+              }
+              @case (HardcoverWantToReadResult.EmptyLibrary) {
+                <span class="text-warning">{{t('want-to-read-empty')}}</span>
+              }
+              @case (HardcoverWantToReadResult.MissingPermission) {
+                <span class="text-danger">{{t('want-to-read-missing-permission')}}</span>
+              }
+              @case (HardcoverWantToReadResult.Failed) {
+                <span class="text-danger">{{t('want-to-read-failed')}}</span>
+              }
+            }
+          </div>
+        }
+      </div>
+
+      <div class="mt-4">
+        <button type="button" class="btn btn-primary" [disabled]="!canSync()" (click)="syncNow()">
+          @if (running()) {
+            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+          }
+          {{running() ? t('syncing') : t('sync-now')}}
+        </button>
+        <div class="mt-2" role="status">
+          @if (isOn()) {
+            @if (sync.isRunning) {
+              {{t('running', params)}}
+            } @else if (sync.hasFailed) {
+              <span class="text-danger">{{t('failed', params)}}</span>
+            } @else if (sync.lastRunUtc) {
+              {{t('synced', params)}}
+            }
+          }
+        </div>
+        <div class="text-muted mt-1">{{t('schedule')}}</div>
+      </div>
+    }
+  } @else {
+    <app-loading [loading]="true" />
+  }
+</ng-container>

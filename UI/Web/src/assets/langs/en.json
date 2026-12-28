@@ -2897,7 +2897,8 @@
         "admin-public-metadata": "Metadata Controls",
         "admin-manage-kavitaplus-activity": "Kavita+ Activity",
         "scrobble-settings": "Connections",
-        "kobo": "Kobo Sync"
+        "kobo": "Kobo Sync",
+        "admin-hardcover": "Hardcover"
     },
 
     "scrobble-provider-settings-manager": {
@@ -3046,6 +3047,43 @@
         "key-bind-tooltip-first-page": "Move to the first page",
         "key-bind-title-last-page": "Last Page",
         "key-bind-tooltip-last-page": "Move to the last page"
+    },
+
+    "manage-hardcover": {
+        "description": "Brings ratings and genres from Hardcover, and keeps your Want to Read shelf there and in Kavita the same. Kavita+ is not needed.",
+        "key-label": "API Key",
+        "key-tooltip": "{{createLink}} in your Hardcover account. The permissions Kavita needs are already selected there. The key is checked before it is saved, and not shown again.",
+        "create-key": "Create a key",
+        "save": "{{common.save}}",
+        "checking": "Checking with Hardcover",
+        "check-key": "Check Key",
+        "remove-key": "Remove Key",
+        "confirm-remove": "Remove the Hardcover API key from Kavita?",
+        "status-accepted": "Hardcover accepts the key.",
+        "status-rejected": "Hardcover rejected the key. It may be incomplete, expired or revoked.",
+        "status-missing-permission": "The key works, but has no access to the catalog. It needs the read:catalog permission.",
+        "status-unreachable": "Hardcover could not be reached or has a problem, so the key could not be checked. Try again later.",
+        "not-saved": "The key was not saved.",
+        "ratings-label": "Sync Ratings",
+        "ratings-tooltip": "Fills the rating of each book with its average on Hardcover and links to its page there. A series gets the average of its books. Whole and half stars count as your own rating and are kept, and so is the rating of books hardly anyone rated on Hardcover.",
+        "ratings-status": "{{rated}} of {{total}} books have a rating on Hardcover.",
+        "genres-label": "Sync Genres",
+        "genres-tooltip": "Replaces the genres of your books and their series with up to three from Hardcover. Books without genres there keep their own, and so does anything whose genres you locked. Turning this off brings the original genres back.",
+        "genres-status": "{{genres}} of {{total}} books have genres from Hardcover.",
+        "genres-restoring": "Bringing the original genres back.",
+        "want-to-read-label": "Sync Want to Read",
+        "want-to-read-tooltip": "Keeps Want To Read in Kavita and your Want to Read shelf on Hardcover the same. What you add or remove in one place is added or removed in the other. A series stays in Kavita while at least one of its books is on the shelf, and adding one puts its next unread book there. The first sync only adds. Books with your own rating, review or notes are never removed from Hardcover.",
+        "want-to-read-status": "{{matched}} of {{shelf}} books on the shelf are in your library.",
+        "want-to-read-changes": "The last sync added {{addedToKavita}} and removed {{removedFromKavita}} in Kavita, and added {{addedToHardcover}} and removed {{removedFromHardcover}} on Hardcover.",
+        "want-to-read-empty": "Hardcover showed no books at all, so nothing was changed.",
+        "want-to-read-missing-permission": "The key may not read or change your shelf. Create a new one with the link above.",
+        "want-to-read-failed": "Hardcover could not be read or changed. The next sync tries again.",
+        "sync-now": "Sync Now",
+        "syncing": "Syncing",
+        "running": "Looked up {{checked}} of {{total}} books. This continues when you leave the page.",
+        "synced": "Last synced {{date}}. {{found}} of {{total}} books are on Hardcover.",
+        "failed": "Hardcover could not be read on {{date}}, after {{checked}} of {{total}} books. Check the key. The next sync continues from there.",
+        "schedule": "Syncs once a day. New books are looked up then, and the others once a month."
     },
 
     "manage-kobo": {

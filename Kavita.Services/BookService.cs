@@ -27,6 +27,7 @@ using Kavita.Models.Images;
 using Kavita.Models.Metadata;
 using Kavita.Models.Parser;
 using Kavita.Services.Extensions;
+using Kavita.Services.Hardcover;
 using Kavita.Services.Helpers;
 using Kavita.Services.Metadata;
 using Kavita.Services.Scanner;
@@ -589,6 +590,11 @@ public partial class BookService(
                 TryApplyIsbn(identifier, info, filePath);
             }
 
+            if (TryGetGoodreadsId(identifier, out var goodreadsId))
+            {
+                weblinks.Add(BookLink.GoodreadsUrl + goodreadsId);
+            }
+
             if (IsUrlScheme(identifier))
             {
                 weblinks.Add(identifier.Identifier.Replace("url:", string.Empty).Trim());
@@ -622,6 +628,21 @@ public partial class BookService(
         (!string.IsNullOrEmpty(identifier.Scheme) &&
          identifier.Scheme.Equals("URL", StringComparison.InvariantCultureIgnoreCase)) ||
         identifier.Identifier.StartsWith("url:");
+
+    /// <summary>
+    /// Calibre writes the Goodreads Id as a scheme in EPUB 2, and as a <c>goodreads:</c> prefix in EPUB 3
+    /// </summary>
+    private static bool TryGetGoodreadsId(EpubMetadataIdentifier identifier, out string goodreadsId)
+    {
+        const string prefix = "goodreads:";
+        var value = identifier.Identifier.Trim();
+        var hasPrefix = value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+
+        goodreadsId = hasPrefix ? value[prefix.Length..].Trim() : value;
+
+        return (hasPrefix || "goodreads".Equals(identifier.Scheme, StringComparison.OrdinalIgnoreCase))
+            && goodreadsId.Length > 0 && goodreadsId.All(char.IsAsciiDigit);
+    }
 
     private void TryApplyIsbn(EpubMetadataIdentifier identifier, ComicInfo info, string filePath)
     {

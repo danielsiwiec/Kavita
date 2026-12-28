@@ -592,6 +592,113 @@ switchMap(() => {
 
 Only the display changes. The user's own rating is stored as 0 to 5, and the averages of Kavita and Kavita+ as 0 to 100, so those are divided by 20. The filter on the Kavita+ rating still takes percent, as saved filters contain it.
 
+### Hardcover
+
+**Purpose:** Connects the default admin's library with their [Hardcover](https://hardcover.app) account. Three independent switches: **Sync Ratings** fills Kavita's own ratings with the averages on Hardcover and links to the page of each book, **Sync Genres** replaces the genres of books, and **Sync Want to Read** keeps the Want to Read shelf and Want To Read the same in both directions. All run once a day. Works without Kavita+, and is not related to the Hardcover connection of Kavita+ under Settings > Connections. It replaced a sync with Goodreads, which has no API.
+
+**Files Added:**
+- `Kavita.Services/Hardcover/HardcoverService.cs`, `HardcoverClient.cs`, `HardcoverJson.cs` - settings and the key, and requests to the API
+- `Kavita.Services/Hardcover/HardcoverSyncService.cs`, `HardcoverSyncState.cs`, `HardcoverStateFile.cs` - a run of the sync, and what it remembers
+- `Kavita.Services/Hardcover/HardcoverBookFinder.cs`, `HardcoverBook.cs` - finding library books on Hardcover
+- `Kavita.Services/Hardcover/BookMatcher.cs`, `BookTitle.cs`, `BookAuthor.cs`, `BookText.cs` - whether two titles and authors are the same book
+- `Kavita.Services/Hardcover/HardcoverRatingWriter.cs`, `BookLink.cs` - ratings and links
+- `Kavita.Services/Hardcover/HardcoverGenreWriter.cs`, `GenrePicker.cs` - genres, and picking those which readers agree on
+- `Kavita.Services/Hardcover/HardcoverWantToReadSync.cs`, `WantToReadPlan.cs`, `HardcoverShelf.cs` - Want to Read: a run, deciding what to change, and the shelf
+- `Kavita.API/Services/IHardcoverService.cs`, `IHardcoverSyncService.cs`, `Kavita.Server/Controllers/HardcoverController.cs`
+- `Kavita.API/Repositories/ILibraryBookRepository.cs`, `Kavita.Database/Repositories/LibraryBookRepository.cs`
+- `Kavita.Models/DTOs/Hardcover/`
+- `Kavita.Services.Tests/Hardcover/`
+- `UI/Web/src/app/admin/manage-hardcover/`, `_services/hardcover.service.ts`, `_models/hardcover.ts`, `_helpers/background-sync.ts`
+
+**Files Modified (upstream files, kept to a few lines each):**
+- `Kavita.Models/Entities/Enums/ServerSettingKey.cs`, `Kavita.Database/Seed.cs` - the server settings `HardcoverSettings` (1001) and `HardcoverSharedShelf` (1003). The numbers stay clear of the keys upstream adds, and 1000 belonged to Goodreads
+- `Kavita.Services/TaskScheduler.cs`, `Kavita.Models/Constants/TaskSchedulerConstants.cs` - daily job
+- `Kavita.Services/BookService.cs` - `ApplyIdentifiers()` turns the Goodreads Id of an EPUB into a web link, which is the best way to find a book on Hardcover
+- `Kavita.Services/Extensions/ApplicationServiceExtensions.cs` - registrations
+- `UI/Web`: `preference-nav.component.ts`, `settings.component.ts`, `settings.component.html`, `en.json` - the settings page
+- `UI/Web`: `image.service.ts`, `assets/images/ExternalServices/Goodreads.png` - the icons of links to Hardcover and Goodreads, without asking those sites
+
+#### How to Enable
+
+Settings > Server > Hardcover. Create a key with the link on the page, and paste it. Keys expire after the time chosen on Hardcover. Every change of a switch starts a run. The log has one line for each: `Synced with Hardcover ...`, and `Synced Want to Read with Hardcover ...`. Books scanned before this feature existed need one forced library scan to pick up their Goodreads Ids.
+
+The settings are JSON in one server setting, like the Kobo defaults, so there is no migration.
+
+#### A Run
+
+1. Look up books that are new, have corrected metadata or a new Goodreads Id, or were last checked 30 days ago. The first run over 700 books takes four minutes, and saves as it goes. After 5 failures in a row it gives up, and the next one continues there.
+2. Write ratings, links and genres for what is known by now.
+3. Compare Want to Read.
+
+Only one run goes at a time. A switch that is changed during a run makes it start over at the end.
+
+#### Finding Books
+
+- Books are looked up 100 at a time by their Hardcover Id if an earlier run found it, then by the Goodreads Id in their web links, then by ISBN. The rest are searched one by one by title and author.
+- ISBNs in files can belong to another book: an "Astrophysics for People in a Hurry" had the one of "Baron Wenckheim's Homecoming". So the title has to match as well.
+- Goodreads Ids can be wrong too: a "Clean Craftsmanship" had the one of "Clean Code". But a different title may also be a translation. When titles have little in common, the search by title goes first, and the Id only counts if that finds nothing. The same goes for books without genres, which are mostly duplicates nobody uses.
+
+Titles and authors are compared from strict to lenient, and the first rule which finds a book wins:
+
+1. Author and full title.
+2. Author and main title, where one side has no subtitle or both share most of its words. Editions reword subtitles ("A Brief History of Tomorrow"), but "Dune: House Atreides" and "Dune: House Harkonnen" are different books.
+3. Author, where the title is a named part of the other: "The Lord of the Rings: The Two Towers".
+4. Author and nearly the same title: other spelling, other word order, or cut off. All numbers have to agree, so "Metro 2033" is not "Metro 2034".
+5. Full title alone, for a single book series without an author. Magazines have no author either, but have several issues.
+
+Rules 2 to 4 give up when several different books fit. Authors match in any order, with initials, titles ("Senator"), and names split over several entries. The series name is only used when a book has no title of its own, and "The Hunger Games" never matches "The Hunger Games: Catching Fire".
+
+#### Ratings
+
+- Every book gets its own average, and a series gets the average of its books. **Averages of fewer than 3 ratings are ignored**: those of a single one were 0.9 stars away from Goodreads, and those of 20 and more 0.2.
+- The page of the book goes into the web links, which Kavita shows next to the rating, in place of a link to Goodreads. **A scan resets the links of a book to those in its file**, so every run puts missing ones back. A series only gets the link when it is a single book, and keeps what the user changes there.
+- **Whole and half stars are the user's own and are kept**, because that is all the star picker in Kavita can give. Anything in between is an average, no matter where it came from, and gets replaced. What the sync itself wrote is replaced as well, and what the user cleared stays empty.
+- Books that are not on Hardcover, or have too few ratings there, keep what they have, like an average from Goodreads. Ratings are never removed.
+
+#### Genres
+
+- Readers type genres freely: 650 books had 621 of them. `GenrePicker` only cleans them up a little: it splits combined ones ("Thriller & Suspense"), merges spellings ("Sci-fi", "Thrillers"), and drops words like "General". The rest is up to the readers: a genre counts when at least two of them picked it, or when 1% of the library has it. When none of a book's genres do, all of them count, as it may be the first of its kind.
+- **There is no list of known genres, on purpose.** Matching keywords to 30 names put a book about twelve-step programs under "Programming & Tech", and could not know the genres of future books.
+- A book gets up to three, with at least a quarter of the votes of its top genre. When votes are the same, the genre that is more common in the library wins. A series gets the ones its books have most in common.
+- **New genres are locked**, or the next scan would replace them with those in the file. Genres the user locked or changed afterwards stay, and so do those of books which have none on Hardcover.
+- **The original genres are kept in `config/hardcover-sync.json`**, and turning the sync off puts them back and unlocks them. Without this file that is not possible, and what the sync wrote counts as locked by the user. Genres are shared between books, so a name the sync wrote differently, like "Self-Help" for "self help", keeps the new spelling.
+
+#### Want to Read
+
+Kavita lists series and Hardcover shelves books, so a series belongs on the list while at least one of its books is on the shelf. The sync remembers which books both sides had in common after the last run, and compares each side with that:
+
+| Since the last run | What happens |
+|---|---|
+| A book in the library is new on the shelf | Its series is added in Kavita, unless the book is finished |
+| A series is new in Kavita | Its first unread book is shelved, unless the user already tracks it on Hardcover with any status, also as a duplicate with another Id |
+| The last shelved book of a series left the shelf | The series is removed in Kavita, also when the user is now reading it |
+| A series was removed in Kavita | Its books are removed from Hardcover, unless they are finished, or have a rating, review or notes, or are marked as owned |
+
+- **The first run only adds**, and so does the first one after the switch was off, or with the key of another account.
+- **What both had in common is in the database** (`HardcoverSharedShelf`), not in the state file. Otherwise restoring a backup of the database would look like the user removed series, and empty the shelf.
+- Kavita takes finished series off the list by itself, and a series can leave the library. Neither changes the shelf.
+- If Hardcover shows no books at all although it did before, nothing is changed.
+- Changes on Hardcover are remembered one by one, and what fails is tried again by the next run.
+- **Never try this out with a real key**, as it changes the account. The tests simulate a shelf that remembers changes.
+
+#### The Key
+
+- **The API never returns the key**, only whether there is one, as `KAVITA_DISABLE_AUTH` makes every visitor an admin. It is stored as plain text in the database, like the SMTP password, and is scrubbed from debug exports.
+- A key is only saved once Hardcover accepted it, so a typo never replaces a working key. It is checked with a search of the catalog, so a key that may only do that is accepted, and a missing permission for the shelf shows up below its switch.
+- It needs `read:catalog`, and `read:me:content`, `read:library` and `write:library` for Want to Read.
+- A wrong key answers with 401. A key without the permission answers with 403 and `insufficient_scope`, and any other 403 is a blocked request.
+- A free account may send 60 requests a minute, 10 at once, and 5,000 a day. `HardcoverClient` waits a second between requests. The API is in beta.
+
+#### Why Not These Approaches
+
+- **Goodreads** - it has no API. Ratings came from its search box, the shelf from a widget with at most 200 books, genres could not be read, and nothing could be written.
+- **Extending `WantToReadSyncService`** - it needs a Kavita+ license and talks to the Kavita+ API.
+- **`RatingService`** - it scrobbles every rating to Kavita+ providers.
+- **`ExternalRating`, where Kavita+ keeps public ratings** - Kavita only shows those with a Kavita+ license.
+- **`SeriesRepository.MatchSeriesAsync`** - matches on series name only. It missed half of the books in a test and gave wrong matches for series named after their first book.
+- **A database table or preference column** - needs a migration, which would conflict with upstream's `DataContextModelSnapshot.cs` on most rebases.
+- **`FlurlConfiguration.ConfigureClientForUrl`** - turns off TLS certificate validation.
+
 ### Auto Smart Filters
 
 **Purpose:** Kavita makes one smart filter for each of the most popular genres of a user, 10 unless changed, and one with the best rated series, in place of the smart filters the user made. Independent of Hardcover, but works best with its genres. Works without Kavita+.

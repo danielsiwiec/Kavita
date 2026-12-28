@@ -92,6 +92,10 @@ export class ImageService {
   }
 
   getWebLinkImage(url: string) {
+    // These don't let the server download their icon
+    if (url.startsWith('https://www.goodreads.com/')) return 'assets/images/ExternalServices/Goodreads.png';
+    if (url.startsWith('https://hardcover.app/')) return 'assets/images/ExternalServices/hardcover.png';
+
     return `${this.baseUrl}image/web-link?url=${encodeURIComponent(url)}&apiKey=${this.encodedKey()}`;
   }
 

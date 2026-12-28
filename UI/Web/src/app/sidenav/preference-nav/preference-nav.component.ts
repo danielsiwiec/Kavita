@@ -75,6 +75,7 @@ export enum SettingsTabId {
   CBLImport = 'cbl-import',
   RemapRules = 'remap-rules',
   Kobo = 'kobo',
+  Hardcover = 'admin-hardcover',
 }
 
 export enum SettingSectionId {
@@ -279,6 +280,7 @@ export class PreferenceNavComponent implements AfterViewInit {
           new SideNavItem(SettingsTabId.Users, [Role.Admin]),
           new SideNavItem(SettingsTabId.Libraries, [Role.Admin]),
           new SideNavItem(SettingsTabId.Tasks, [Role.Admin]),
+          new SideNavItem(SettingsTabId.Hardcover, [Role.Admin]),
         ]
       },
       {

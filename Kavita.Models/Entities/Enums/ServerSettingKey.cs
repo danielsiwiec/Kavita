@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using Kavita.Models.Attributes;
 using Kavita.Models.DTOs.Dashboard;
+using Kavita.Models.DTOs.Hardcover;
 using Kavita.Models.DTOs.Settings;
 
 namespace Kavita.Models.Entities.Enums;
@@ -231,10 +232,24 @@ public enum ServerSettingKey
     [Description("DefaultKoboOptimizations")]
     DefaultKoboOptimizations = 47,
     /// <summary>
+    /// A Json object of type <see cref="Kavita.Models.DTOs.Hardcover.HardcoverSettingsDto"/>
+    /// </summary>
+    /// <remarks>Only in this fork. The number is far off, so it never collides with a key upstream adds. 1000 was used before</remarks>
+    [Description("HardcoverSettings")]
+    [ExportScrub(ExportScrubKind.Json, typeof(HardcoverSettingsDto))]
+    HardcoverSettings = 1001,
+    /// <summary>
     /// A Json object of type <see cref="Kavita.Models.DTOs.Dashboard.AutoSmartFilterSettingsDto"/>
     /// </summary>
     /// <remarks>Only in this fork</remarks>
     [Description("AutoSmartFilterSettings")]
     [ExportScrub(ExportScrubKind.Json, typeof(AutoSmartFilterSettingsDto))]
     AutoSmartFilterSettings = 1002,
+    /// <summary>
+    /// A Json object of type <see cref="Kavita.Models.DTOs.Hardcover.HardcoverSharedShelfDto"/>
+    /// </summary>
+    /// <remarks>Only in this fork</remarks>
+    [Description("HardcoverSharedShelf")]
+    [ExportScrub(ExportScrubKind.Json, typeof(HardcoverSharedShelfDto))]
+    HardcoverSharedShelf = 1003,
 }

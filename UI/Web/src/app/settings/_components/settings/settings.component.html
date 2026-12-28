@@ -310,6 +310,16 @@
             }
           }
 
+          @case (SettingsTabId.Hardcover) {
+            @if (accountService.hasAdminRole()) {
+              @defer {
+                <div class="col-xxl-6 col-12 mb-4">
+                  <app-manage-hardcover />
+                </div>
+              }
+            }
+          }
+
           @case (SettingsTabId.Kobo) {
             @defer {
               <div class="col-12">
