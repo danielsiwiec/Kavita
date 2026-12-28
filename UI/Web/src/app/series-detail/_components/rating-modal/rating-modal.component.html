@@ -7,7 +7,7 @@
     <div class="row g-0">
       <ngx-stars [initialStars]="userRating()" (ratingOutput)="updateRating($event)" [size]="2"
                  [maxStars]="5" [color]="starColor" />
-      {{userRating() * 20}}%
+      {{userRating() | number: '1.1-1'}}
     </div>
   </div>
   <div class="modal-footer">

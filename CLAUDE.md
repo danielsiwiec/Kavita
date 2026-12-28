@@ -40,18 +40,7 @@ git push origin <branch> --force
 make build
 ```
 
-This runs `docker build -f Dockerfile.dev -t kavita:dans`. If upstream adds or renames a .NET project, update the per-project `COPY *.csproj` lines in `Dockerfile.dev` so they match `Kavita.sln`, otherwise `dotnet restore` will fail.
-
-### Swapping the Running Instance
-
-**Once the image is built, swap the running instance** so it picks up the new build. Kavita runs as the `kavita` service in the `arr` compose stack:
-
-```bash
-cd /Users/dansiwiec/workspace/arr
-docker compose up -d kavita
-```
-
-The `image: kavita:dans` tag is unchanged but now resolves to a new image ID, so Compose recreates the container. Reading data is preserved (it lives in the `kavita/config` bind-mount, not the container). The only effect is a brief restart of the live instance (served on port `45000`). Verify with `docker ps --filter name=kavita` that it comes up `healthy`.
+If upstream adds or renames a .NET project, update the per-project `COPY *.csproj` lines in `Dockerfile.dev` so they match `Kavita.sln`, otherwise `dotnet restore` will fail.
 
 ## Commit Guidelines
 
@@ -594,3 +583,11 @@ switchMap(() => {
 1. **Bypassing JWT middleware / `[AllowAnonymous]` everywhere:** Breaks the populated-user-context assumption throughout the backend (see Design above).
 2. **Storing the flag in `appsettings.json`/ServerSettings:** The request was specifically an env var, and an env var keeps it deployment-controlled and out of the DB/UI where a user might accidentally toggle it.
 3. **Hardcoding a fake/anonymous user client-side:** The backend still validates JWTs, so a fabricated client user would be rejected on every API call. A real admin token is required.
+
+### Ratings out of 5
+
+**Purpose:** Shows ratings from 0 to 5 with one decimal, like Hardcover does. Upstream shows them in percent, and gives 62.400000000000006 % for some averages.
+
+**Files Modified:** `UI/Web`: `external-rating.component.ts`, `external-rating.component.html`, `rating-modal.component.ts`, `rating-modal.component.html`, `review-card.component.ts`, `review-card.component.html`, `en.json`
+
+Only the display changes. The user's own rating is stored as 0 to 5, and the averages of Kavita and Kavita+ as 0 to 100, so those are divided by 20. The filter on the Kavita+ rating still takes percent, as saved filters contain it.

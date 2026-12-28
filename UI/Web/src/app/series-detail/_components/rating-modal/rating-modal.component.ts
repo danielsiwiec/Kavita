@@ -1,5 +1,6 @@
 import {ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, input, Input, model} from '@angular/core';
 import {NgbActiveModal} from "@ng-bootstrap/ng-bootstrap";
+import {DecimalPipe} from "@angular/common";
 import {TranslocoDirective} from "@jsverse/transloco";
 import {NgxStarsModule} from "ngx-stars";
 import {ThemeService} from "../../../_services/theme.service";
@@ -9,7 +10,8 @@ import {ReviewService} from "../../../_services/review.service";
   selector: 'app-rating-modal',
   imports: [
       TranslocoDirective,
-      NgxStarsModule
+      NgxStarsModule,
+      DecimalPipe
   ],
   templateUrl: './rating-modal.component.html',
   styleUrl: './rating-modal.component.scss',

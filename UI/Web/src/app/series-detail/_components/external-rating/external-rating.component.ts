@@ -20,7 +20,7 @@ import {ImageComponent} from "../../../shared/image/image.component";
 import {translate, TranslocoDirective} from "@jsverse/transloco";
 import {SafeHtmlPipe} from "../../../_pipes/safe-html.pipe";
 import {ImageService} from "../../../_services/image.service";
-import {NgOptimizedImage, NgTemplateOutlet} from "@angular/common";
+import {DecimalPipe, NgOptimizedImage, NgTemplateOutlet} from "@angular/common";
 import {RatingModalComponent} from "../rating-modal/rating-modal.component";
 import {ScrobbleProviderNamePipe} from "../../../_pipes/scrobble-provider-name.pipe";
 import {ReviewService} from "../../../_services/review.service";
@@ -30,7 +30,7 @@ import {ModalService} from "../../../_services/modal.service";
 @Component({
   selector: 'app-external-rating',
   imports: [ProviderImagePipe, NgbPopover, LoadingComponent, NgxStarsModule, ImageComponent,
-    TranslocoDirective, SafeHtmlPipe, NgOptimizedImage, NgTemplateOutlet, ScrobbleProviderNamePipe, NgbTooltip],
+    TranslocoDirective, SafeHtmlPipe, NgOptimizedImage, NgTemplateOutlet, ScrobbleProviderNamePipe, NgbTooltip, DecimalPipe],
   templateUrl: './external-rating.component.html',
   styleUrls: ['./external-rating.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

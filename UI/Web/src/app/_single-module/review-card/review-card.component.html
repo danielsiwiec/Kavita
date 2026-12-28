@@ -36,7 +36,7 @@
           }
         </div>
         @if (reviewValue.isExternal){
-          <span class="review-score">{{t('rating-percentage', {r: reviewValue.score})}}</span>
+          <span class="review-score">{{t('rating-out-of-five', {r: (reviewValue.score / 20 | number: '1.1-1')})}}</span>
         }
       </div>
     </div>
