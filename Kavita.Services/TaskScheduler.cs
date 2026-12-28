@@ -279,6 +279,9 @@ public class TaskScheduler : ITaskScheduler
         RecurringJob.AddOrUpdate<IHardcoverSyncService>(TaskSchedulerConstants.HardcoverSyncId,
             service => service.Sync(CancellationToken.None),
             Cron.Daily(Rnd.Next(1, 24), Rnd.Next(0, 60)), RecurringJobOptions);
+        RecurringJob.AddOrUpdate<IHardcoverSyncService>(TaskSchedulerConstants.HardcoverProgressSyncId,
+            service => service.SyncProgress(CancellationToken.None),
+            Cron.Hourly(Rnd.Next(0, 60)), RecurringJobOptions);
         RecurringJob.AddOrUpdate<IAutoSmartFilterService>(TaskSchedulerConstants.AutoSmartFiltersId,
             service => service.RefreshAll(CancellationToken.None),
             Cron.Daily(Rnd.Next(1, 24), Rnd.Next(0, 60)), RecurringJobOptions);

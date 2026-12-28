@@ -23,6 +23,7 @@ public static class TaskSchedulerConstants
     public const string KavitaPlusStackSyncId = "kavita+-stack-sync";
     public const string KavitaPlusWantToReadSyncId = "kavita+-want-to-read-sync";
     public const string HardcoverSyncId = "hardcover-sync";
+    public const string HardcoverProgressSyncId = "hardcover-progress-sync";
     public const string AutoSmartFiltersId = "auto-smart-filters";
     public const string ReadingHistoryAggregationId = "reading-history-aggregation";
     public const string AuthKeyExpirationId = "auth-key-expiration";

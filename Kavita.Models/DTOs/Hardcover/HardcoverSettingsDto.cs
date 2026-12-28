@@ -24,4 +24,8 @@ public sealed record HardcoverSettingsDto
     /// Keep Want to Read the same in Kavita and on Hardcover, in both directions
     /// </summary>
     public bool SyncWantToRead { get; set; }
+    /// <summary>
+    /// Tell Hardcover which books the user is reading, how far they are, and which they finished
+    /// </summary>
+    public bool SyncProgress { get; set; }
 }

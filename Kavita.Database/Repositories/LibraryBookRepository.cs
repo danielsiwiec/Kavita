@@ -49,6 +49,34 @@ public class LibraryBookRepository(DataContext context) : ILibraryBookRepository
             .ToListAsync(ct);
     }
 
+    public async Task<IList<ReadBookDto>> GetReadBooksAsync(int userId, CancellationToken ct = default)
+    {
+        var libraryIds = await context.Library
+            .GetUserLibraries(userId)
+            .ToListAsync(ct);
+
+        var books = await context.AppUserProgresses
+            .Where(p => p.AppUserId == userId && p.PagesRead > 0 && p.Chapter.Pages > 0)
+            .Where(p => libraryIds.Contains(p.Chapter.Volume.Series.LibraryId))
+            .Where(p => p.Chapter.Volume.Series.Library.Type == LibraryType.Book || p.Chapter.Volume.Series.Library.Type == LibraryType.LightNovel)
+            .Select(p => new ReadBookDto
+            {
+                ChapterId = p.ChapterId,
+                PagesRead = p.PagesRead,
+                Pages = p.Chapter.Pages,
+                Started = p.Created,
+                // Marking a book as read generates a session, which says when it was marked and not when it was read
+                Finished = context.AppUserReadingSessionActivityData
+                    .Where(a => a.ChapterId == p.ChapterId && a.ReadingSession.AppUserId == userId && !a.ReadingSession.IsGenerated)
+                    .Where(a => a.EndPage >= p.Chapter.Pages)
+                    .Max(a => (DateTime?) (a.EndTime ?? a.StartTime))
+            })
+            .ToListAsync(ct);
+
+        // Saving progress twice at once can leave two rows
+        return books.OrderByDescending(b => b.PagesRead).DistinctBy(b => b.ChapterId).ToList();
+    }
+
     public async Task<UserRatingsDto> GetRatingsAsync(int userId, int seriesId, CancellationToken ct = default)
     {
         var series = await context.AppUserRating

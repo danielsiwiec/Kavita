@@ -3051,7 +3051,7 @@
     },
 
     "manage-hardcover": {
-        "description": "Brings ratings and genres from Hardcover, and keeps your Want to Read shelf there and in Kavita the same. Kavita+ is not needed.",
+        "description": "Brings ratings and genres from Hardcover, keeps your Want to Read shelf there and in Kavita the same, and shows there what you are reading. Kavita+ is not needed.",
         "key-label": "API Key",
         "key-tooltip": "{{createLink}} in your Hardcover account. The permissions Kavita needs are already selected there. The key is checked before it is saved, and not shown again.",
         "create-key": "Create a key",
@@ -3076,15 +3076,18 @@
         "want-to-read-tooltip": "Keeps Want To Read in Kavita and your Want to Read shelf on Hardcover the same. What you add or remove in one place is added or removed in the other. A series stays in Kavita while at least one of its books is on the shelf, and adding one puts its next unread book there. The first sync only adds. Books with your own rating, review or notes are never removed from Hardcover.",
         "want-to-read-status": "{{matched}} of {{shelf}} books on the shelf are in your library.",
         "want-to-read-changes": "The last sync added {{addedToKavita}} and removed {{removedFromKavita}} in Kavita, and added {{addedToHardcover}} and removed {{removedFromHardcover}} on Hardcover.",
-        "want-to-read-empty": "Hardcover showed no books at all, so nothing was changed.",
-        "want-to-read-missing-permission": "The key may not read or change your shelf. Create a new one with the link above.",
-        "want-to-read-failed": "Hardcover could not be read or changed. The next sync tries again.",
+        "progress-label": "Sync Reading Progress",
+        "progress-tooltip": "Tells Hardcover what you are reading and how far you are, whether you read in Kavita or on a device that syncs with it. A book you have read 1% of becomes Currently Reading, and a finished one Read. Progress there only moves forward, and books you have already read there stay as they are. Nothing comes back to Kavita.",
+        "progress-status": "Last sent {{date}}: {{started}} started, {{updated}} further along, {{finished}} finished.",
+        "shelf-empty": "Hardcover showed no books at all, so nothing was changed.",
+        "shelf-missing-permission": "The key may not read or change your shelf. Create a new one with the link above.",
+        "shelf-failed": "Hardcover could not be read or changed. The next sync tries again.",
         "sync-now": "Sync Now",
         "syncing": "Syncing",
         "running": "Looked up {{checked}} of {{total}} books. This continues when you leave the page.",
         "synced": "Last synced {{date}}. {{found}} of {{total}} books are on Hardcover.",
         "failed": "Hardcover could not be read on {{date}}, after {{checked}} of {{total}} books. Check the key. The next sync continues from there.",
-        "schedule": "Syncs once a day. New books are looked up then, and the others once a month."
+        "schedule": "Syncs once a day, and sends reading progress every hour. New books are looked up daily, and the others once a month."
     },
 
     "manage-kobo": {

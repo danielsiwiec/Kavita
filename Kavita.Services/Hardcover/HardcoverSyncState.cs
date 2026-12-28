@@ -40,6 +40,18 @@ public sealed record HardcoverSyncState
     /// How the last sync of Want to Read went
     /// </summary>
     public HardcoverWantToReadDto? WantToRead { get; set; }
+    /// <summary>
+    /// Percentages Hardcover knows about by Chapter Id, whether it took them or already was further along
+    /// </summary>
+    public Dictionary<int, float> SentProgress { get; init; } = [];
+    /// <summary>
+    /// The account on Hardcover <see cref="SentProgress"/> is about
+    /// </summary>
+    public int ProgressUserId { get; set; }
+    /// <summary>
+    /// How sending progress went the last time there was something to send
+    /// </summary>
+    public HardcoverProgressDto? Progress { get; set; }
     public int BookCount { get; set; }
     public DateTime? LastRunUtc { get; set; }
     public bool HasFailed { get; set; }
@@ -75,6 +87,7 @@ public sealed record HardcoverSyncState
         KeepOnly(Lookups, chapterIds);
         KeepOnly(ChapterRatings, chapterIds);
         KeepOnly(ChapterGenres, chapterIds);
+        KeepOnly(SentProgress, chapterIds);
         KeepOnly(SeriesRatings, seriesIds);
         KeepOnly(SeriesLinks, seriesIds);
         KeepOnly(SeriesGenres, seriesIds);

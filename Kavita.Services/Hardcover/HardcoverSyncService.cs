@@ -20,6 +20,7 @@ public class HardcoverSyncService(
     HardcoverRatingWriter ratingWriter,
     HardcoverGenreWriter genreWriter,
     HardcoverWantToReadSync wantToReadSync,
+    HardcoverProgressSync progressSync,
     IAutoSmartFilterService autoSmartFilterService,
     HardcoverStateFile stateFile,
     ILogger<HardcoverSyncService> logger)
@@ -36,7 +37,7 @@ public class HardcoverSyncService(
 
         return new HardcoverSyncDto
         {
-            Settings = new HardcoverSyncSettingsDto(settings.SyncRatings, settings.SyncGenres, settings.SyncWantToRead),
+            Settings = new HardcoverSyncSettingsDto(settings.SyncRatings, settings.SyncGenres, settings.SyncWantToRead, settings.SyncProgress),
             IsRunning = RunLock.CurrentCount == 0,
             LastRunUtc = state.LastRunUtc,
             HasFailed = state.HasFailed,
@@ -45,7 +46,8 @@ public class HardcoverSyncService(
             FoundCount = found.Count,
             RatedCount = found.Count(b => b.Rating != null),
             GenreCount = state.ChapterGenres.Count,
-            WantToRead = state.WantToRead
+            WantToRead = state.WantToRead,
+            Progress = state.Progress
         };
     }
 
@@ -70,6 +72,41 @@ public class HardcoverSyncService(
         }
     }
 
+    [AutomaticRetry(Attempts = 0)]
+    public async Task SyncProgress(CancellationToken ct = default)
+    {
+        if (!await RunLock.WaitAsync(TimeSpan.Zero, ct)) return;
+
+        HardcoverSettingsDto settings;
+        try
+        {
+            settings = await hardcoverService.GetSettings(ct);
+            if (settings.SyncProgress && settings.ApiKey.Length > 0) await SyncProgress(settings.ApiKey, ct);
+        }
+        finally
+        {
+            RunLock.Release();
+        }
+
+        // Turning something on or off meanwhile started a run, but that ended right away
+        if (settings != await hardcoverService.GetSettings(ct)) await Sync(ct);
+    }
+
+    private async Task SyncProgress(string apiKey, CancellationToken ct)
+    {
+        var state = await stateFile.Load(ct);
+        var user = await unitOfWork.UserRepository.GetDefaultAdminUser(ct: ct);
+        var changes = await progressSync.GetChanges(user.Id, state, ct);
+        if (changes.Count == 0) return;
+
+        // A book added today was not looked up yet
+        var books = await libraryBookRepository.GetBooksForUserAsync(user.Id, ct);
+        var changedChapters = changes.Select(c => c.ChapterId).ToHashSet();
+        await LookUp(apiKey, books.Where(b => changedChapters.Contains(b.ChapterId)).ToList(), state, ct);
+
+        await progressSync.Sync(apiKey, changes, books, state, ct);
+    }
+
     private async Task Sync(HardcoverSettingsDto settings, CancellationToken ct)
     {
         if (!settings.SyncWantToRead) await wantToReadSync.Forget(ct);
@@ -83,7 +120,7 @@ public class HardcoverSyncService(
         state.HasFailed = false;
         await stateFile.Save(state, ct);
 
-        if (CanLookUp(settings)) await LookUp(settings.ApiKey, books, state, ct);
+        if (CanLookUp(settings)) state.HasFailed = !await LookUp(settings.ApiKey, books, state, ct);
 
         // That takes minutes, so something may have been turned off since
         await Write(await hardcoverService.GetSettings(ct), user.Id, books, state, ct);
@@ -109,23 +146,31 @@ public class HardcoverSyncService(
             await autoSmartFilterService.RefreshAll(ct);
         }
 
+        // Before Want to Read, which a book leaves when the user starts it
+        if (settings.SyncProgress && settings.ApiKey.Length > 0)
+        {
+            await progressSync.Sync(settings.ApiKey, await progressSync.GetChanges(userId, state, ct), books, state, ct);
+        }
+
         if (settings.SyncWantToRead && settings.ApiKey.Length > 0)
         {
             state.WantToRead = await wantToReadSync.Sync(settings.ApiKey, userId, books, state, ct);
         }
     }
 
-    private async Task LookUp(string apiKey, IList<LibraryBookDto> books, HardcoverSyncState state, CancellationToken ct)
+    /// <returns>False when it gave up</returns>
+    private async Task<bool> LookUp(string apiKey, IList<LibraryBookDto> books, HardcoverSyncState state, CancellationToken ct)
     {
         try
         {
             var uncertain = await LookUpByNumber(apiKey, books.Where(state.NeedsLookup).ToList(), state, ct);
             await LookUpByTitle(apiKey, books.Where(state.NeedsLookup).ToList(), uncertain, state, ct);
+            return true;
         }
         catch (Exception ex) when (HardcoverClient.IsFailure(ex))
         {
             logger.LogError(ex, "Could not look up books on Hardcover, the next run continues from here: {Message}", ex.Message);
-            state.HasFailed = true;
+            return false;
         }
     }
 
@@ -173,6 +218,6 @@ public class HardcoverSyncService(
 
     private static bool CanLookUp(HardcoverSettingsDto settings)
     {
-        return settings.ApiKey.Length > 0 && (settings.SyncRatings || settings.SyncGenres || settings.SyncWantToRead);
+        return settings.ApiKey.Length > 0 && (settings.SyncRatings || settings.SyncGenres || settings.SyncWantToRead || settings.SyncProgress);
     }
 }

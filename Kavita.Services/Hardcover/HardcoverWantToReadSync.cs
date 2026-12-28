@@ -34,7 +34,7 @@ public sealed class HardcoverWantToReadSync(IUnitOfWork unitOfWork, HardcoverShe
             if (tracked.Books.Count == 0 && shared.Books.Count > 0)
             {
                 logger.LogWarning("Hardcover showed no books at all, so Want to Read was not changed");
-                return new HardcoverWantToReadDto { RunUtc = DateTime.UtcNow, Result = HardcoverWantToReadResult.EmptyLibrary };
+                return new HardcoverWantToReadDto { RunUtc = DateTime.UtcNow, Result = HardcoverShelfResult.EmptyLibrary };
             }
 
             return await Sync(apiKey, tracked, shared, library, state, ct);
@@ -42,7 +42,7 @@ public sealed class HardcoverWantToReadSync(IUnitOfWork unitOfWork, HardcoverShe
         catch (Exception ex) when (HardcoverClient.IsFailure(ex))
         {
             logger.LogError(ex, "Could not read the shelf on Hardcover, so Want to Read was not changed: {Message}", ex.Message);
-            return new HardcoverWantToReadDto { RunUtc = DateTime.UtcNow, Result = await GetResult(ex) };
+            return new HardcoverWantToReadDto { RunUtc = DateTime.UtcNow, Result = await HardcoverShelf.GetResult(ex) };
         }
     }
 
@@ -72,7 +72,7 @@ public sealed class HardcoverWantToReadSync(IUnitOfWork unitOfWork, HardcoverShe
         return new HardcoverWantToReadDto
         {
             RunUtc = DateTime.UtcNow,
-            Result = failure == null ? HardcoverWantToReadResult.Success : await GetResult(failure),
+            Result = failure == null ? HardcoverShelfResult.Success : await HardcoverShelf.GetResult(failure),
             ShelfCount = tracked.Books.Count(b => b.Status == TrackedBook.WantToRead),
             MatchCount = plan.MatchCount,
             AddedToKavita = plan.SeriesToAdd.Count,
@@ -119,7 +119,7 @@ public sealed class HardcoverWantToReadSync(IUnitOfWork unitOfWork, HardcoverShe
 
             foreach (var book in plan.BooksToAdd)
             {
-                await shelf.AddToWantToRead(apiKey, book.BookId, ct);
+                await shelf.Add(apiKey, book.BookId, TrackedBook.WantToRead, ct);
                 shared.Books.Add(book);
                 await Save(shared, ct);
                 added++;
@@ -151,10 +151,5 @@ public sealed class HardcoverWantToReadSync(IUnitOfWork unitOfWork, HardcoverShe
     private Task Save(HardcoverSharedShelfDto shared, CancellationToken ct)
     {
         return unitOfWork.SettingsRepository.UpdateSettingAsync(ServerSettingKey.HardcoverSharedShelf, JsonSerializer.Serialize(shared), ct);
-    }
-
-    private static async Task<HardcoverWantToReadResult> GetResult(Exception ex)
-    {
-        return await HardcoverClient.IsMissingPermission(ex) ? HardcoverWantToReadResult.MissingPermission : HardcoverWantToReadResult.Failed;
     }
 }

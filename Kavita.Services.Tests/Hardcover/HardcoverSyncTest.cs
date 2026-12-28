@@ -2,6 +2,7 @@ using System.IO.Abstractions.TestingHelpers;
 using System.Text.Json;
 using Flurl.Http.Testing;
 using Kavita.API.Database;
+using Kavita.API.Services.Reading;
 using Kavita.API.Services.SignalR;
 using Kavita.Common.Extensions;
 using Kavita.Database;
@@ -35,6 +36,10 @@ public abstract class HardcoverSyncTest(ITestOutputHelper outputHelper) : Abstra
     protected IUnitOfWork UnitOfWork { get; private set; } = null!;
     protected DataContext Context { get; private set; } = null!;
     protected int UserId { get; private set; }
+    /// <summary>
+    /// Knows nothing better than the pages, unless a test says so
+    /// </summary>
+    protected IBookProgressService BookProgress { get; } = Substitute.For<IBookProgressService>();
     protected static string StateFile => ConfigDirectory + HardcoverStateFile.FileName;
 
     public void Dispose() => Hardcover.Dispose();
@@ -94,9 +99,9 @@ public abstract class HardcoverSyncTest(ITestOutputHelper outputHelper) : Abstra
         return status;
     }
 
-    protected Task TurnOn(bool ratings = false, bool genres = false, bool wantToRead = false)
+    protected Task TurnOn(bool ratings = false, bool genres = false, bool wantToRead = false, bool progress = false)
     {
-        return CreateSettings().UpdateSyncSettings(new HardcoverSyncSettingsDto(ratings, genres, wantToRead));
+        return CreateSettings().UpdateSyncSettings(new HardcoverSyncSettingsDto(ratings, genres, wantToRead, progress));
     }
 
     protected AutoSmartFilterService CreateAutoSmartFilters() => new(UnitOfWork, Substitute.For<IEventHub>());
@@ -108,8 +113,11 @@ public abstract class HardcoverSyncTest(ITestOutputHelper outputHelper) : Abstra
         var repository = new LibraryBookRepository(Context);
         var stateFile = new HardcoverStateFile(new DirectoryService(Substitute.For<ILogger<DirectoryService>>(), FileSystem), Substitute.For<ILogger<HardcoverStateFile>>());
 
+        var shelf = new HardcoverShelf(client);
+
         return new HardcoverSyncService(UnitOfWork, CreateSettings(), repository, new HardcoverBookFinder(client), new HardcoverRatingWriter(repository, stateFile),
-            new HardcoverGenreWriter(repository, stateFile), new HardcoverWantToReadSync(UnitOfWork, new HardcoverShelf(client), Substitute.For<ILogger<HardcoverWantToReadSync>>()),
+            new HardcoverGenreWriter(repository, stateFile), new HardcoverWantToReadSync(UnitOfWork, shelf, Substitute.For<ILogger<HardcoverWantToReadSync>>()),
+            new HardcoverProgressSync(repository, BookProgress, shelf, stateFile, Substitute.For<ILogger<HardcoverProgressSync>>()),
             CreateAutoSmartFilters(), stateFile, Substitute.For<ILogger<HardcoverSyncService>>());
     }
 

@@ -95,24 +95,48 @@
         </app-setting-switch>
         @if (sync.settings.syncWantToRead && sync.wantToRead; as result) {
           <div class="mt-1" role="status">
-            @switch (result.result) {
-              @case (HardcoverWantToReadResult.Success) {
-                {{t('want-to-read-status', {shelf: result.shelfCount, matched: result.matchCount})}}
-                {{t('want-to-read-changes', result)}}
-              }
-              @case (HardcoverWantToReadResult.EmptyLibrary) {
-                <span class="text-warning">{{t('want-to-read-empty')}}</span>
-              }
-              @case (HardcoverWantToReadResult.MissingPermission) {
-                <span class="text-danger">{{t('want-to-read-missing-permission')}}</span>
-              }
-              @case (HardcoverWantToReadResult.Failed) {
-                <span class="text-danger">{{t('want-to-read-failed')}}</span>
-              }
+            @if (result.result === HardcoverShelfResult.Success) {
+              {{t('want-to-read-status', {shelf: result.shelfCount, matched: result.matchCount})}}
+              {{t('want-to-read-changes', result)}}
+            } @else {
+              <ng-container [ngTemplateOutlet]="problem" [ngTemplateOutletContext]="{$implicit: result.result}" />
             }
           </div>
         }
       </div>
+
+      <div class="row g-0 mt-4">
+        <app-setting-switch [title]="t('progress-label')" [subtitle]="t('progress-tooltip')" [control]="syncForm.syncProgress">
+          <ng-template>
+            <div class="form-check form-switch float-end">
+              <input type="checkbox" role="switch" class="form-check-input" [formField]="syncForm.syncProgress" (change)="saveSyncSettings()">
+            </div>
+          </ng-template>
+        </app-setting-switch>
+        @if (sync.settings.syncProgress && sync.progress; as result) {
+          <div class="mt-1" role="status">
+            @if (result.result === HardcoverShelfResult.Success) {
+              {{t('progress-status', {date: (result.runUtc | utcToLocalTime), started: result.startedCount, updated: result.updatedCount, finished: result.finishedCount})}}
+            } @else {
+              <ng-container [ngTemplateOutlet]="problem" [ngTemplateOutletContext]="{$implicit: result.result}" />
+            }
+          </div>
+        }
+      </div>
+
+      <ng-template #problem let-result>
+        @switch (result) {
+          @case (HardcoverShelfResult.EmptyLibrary) {
+            <span class="text-warning">{{t('shelf-empty')}}</span>
+          }
+          @case (HardcoverShelfResult.MissingPermission) {
+            <span class="text-danger">{{t('shelf-missing-permission')}}</span>
+          }
+          @case (HardcoverShelfResult.Failed) {
+            <span class="text-danger">{{t('shelf-failed')}}</span>
+          }
+        }
+      </ng-template>
 
       <div class="mt-4">
         <button type="button" class="btn btn-primary" [disabled]="!canSync()" (click)="syncNow()">

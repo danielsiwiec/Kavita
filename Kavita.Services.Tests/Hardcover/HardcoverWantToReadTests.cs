@@ -38,7 +38,7 @@ public sealed class HardcoverWantToReadTests(ITestOutputHelper outputHelper) : H
 
         Assert.Equal(["The Institute", "Vicious"], await ListInKavita());
         Assert.Equal(["Somewhere Else", "The Institute", "Vicious"], Shelf());
-        Assert.Equal((HardcoverWantToReadResult.Success, 2, 1, 1, 0, 1, 0), await Status());
+        Assert.Equal((HardcoverShelfResult.Success, 2, 1, 1, 0, 1, 0), await Status());
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class HardcoverWantToReadTests(ITestOutputHelper outputHelper) : H
 
         Assert.Equal(["Vicious"], await ListInKavita());
         Assert.Equal(["Vicious"], Shelf());
-        Assert.Equal((HardcoverWantToReadResult.Success, 1, 1, 0, 0, 0, 0), await Status());
+        Assert.Equal((HardcoverShelfResult.Success, 1, 1, 0, 0, 0, 0), await Status());
     }
 
     [Theory]
@@ -73,7 +73,7 @@ public sealed class HardcoverWantToReadTests(ITestOutputHelper outputHelper) : H
 
         Assert.Empty(await ListInKavita());
         Assert.Equal(["Somewhere Else"], Shelf());
-        Assert.Equal((HardcoverWantToReadResult.Success, 1, 0, 0, 2, 0, 0), await Status());
+        Assert.Equal((HardcoverShelfResult.Success, 1, 0, 0, 2, 0, 0), await Status());
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class HardcoverWantToReadTests(ITestOutputHelper outputHelper) : H
 
         Assert.Equal(["Nexus"], await ListInKavita());
         Assert.Equal(["Nexus"], Shelf());
-        Assert.Equal((HardcoverWantToReadResult.Success, 3, 3, 0, 0, 0, 2), await Status());
+        Assert.Equal((HardcoverShelfResult.Success, 3, 3, 0, 0, 0, 2), await Status());
     }
 
     [Fact]
@@ -248,13 +248,13 @@ public sealed class HardcoverWantToReadTests(ITestOutputHelper outputHelper) : H
 
         Assert.Equal(["Nexus", "Vicious"], await ListInKavita());
         Assert.Empty(_hardcover);
-        Assert.Equal(HardcoverWantToReadResult.EmptyLibrary, (await Status()).Result);
+        Assert.Equal(HardcoverShelfResult.EmptyLibrary, (await Status()).Result);
     }
 
     [Theory]
-    [InlineData("Bad Gateway", 502, HardcoverWantToReadResult.Failed)]
-    [InlineData("""{"error":"insufficient_scope","scope":"read:library"}""", 403, HardcoverWantToReadResult.MissingPermission)]
-    public async Task ChangesNothing_WhenTheShelfCannotBeRead(string body, int status, HardcoverWantToReadResult result)
+    [InlineData("Bad Gateway", 502, HardcoverShelfResult.Failed)]
+    [InlineData("""{"error":"insufficient_scope","scope":"read:library"}""", 403, HardcoverShelfResult.MissingPermission)]
+    public async Task ChangesNothing_WhenTheShelfCannotBeRead(string body, int status, HardcoverShelfResult result)
     {
         await SetupLibrary();
         _hardcover = [new Tracked("Vicious")];
@@ -273,9 +273,9 @@ public sealed class HardcoverWantToReadTests(ITestOutputHelper outputHelper) : H
     }
 
     [Theory]
-    [InlineData("""{"error":"insufficient_scope","scope":"write:library"}""", 403, HardcoverWantToReadResult.MissingPermission)]
-    [InlineData("""{"data":{"insert_user_book":{"id":null,"error":"Book not found"}}}""", 200, HardcoverWantToReadResult.Failed)]
-    public async Task TriesAgain_WhenTheShelfCannotBeChanged(string body, int status, HardcoverWantToReadResult result)
+    [InlineData("""{"error":"insufficient_scope","scope":"write:library"}""", 403, HardcoverShelfResult.MissingPermission)]
+    [InlineData("""{"data":{"insert_user_book":{"id":null,"error":"Book not found"}}}""", 200, HardcoverShelfResult.Failed)]
+    public async Task TriesAgain_WhenTheShelfCannotBeChanged(string body, int status, HardcoverShelfResult result)
     {
         await SetupLibrary();
         await AddInKavita("Nexus");
@@ -442,7 +442,7 @@ public sealed class HardcoverWantToReadTests(ITestOutputHelper outputHelper) : H
 
     private List<string> Shelf() => _hardcover.Where(b => b.Status == WantToRead).Select(b => b.Title).Order().ToList();
 
-    private async Task<(HardcoverWantToReadResult Result, int Shelf, int Matched, int AddedToKavita, int RemovedFromKavita, int AddedToHardcover, int RemovedFromHardcover)> Status()
+    private async Task<(HardcoverShelfResult Result, int Shelf, int Matched, int AddedToKavita, int RemovedFromKavita, int AddedToHardcover, int RemovedFromHardcover)> Status()
     {
         var status = (await GetStatus()).WantToRead!;
         return (status.Result, status.ShelfCount, status.MatchCount, status.AddedToKavita, status.RemovedFromKavita, status.AddedToHardcover, status.RemovedFromHardcover);

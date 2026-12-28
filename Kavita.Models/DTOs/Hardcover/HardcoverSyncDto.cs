@@ -9,7 +9,8 @@ namespace Kavita.Models.DTOs.Hardcover;
 /// <param name="SyncRatings">Ratings and links</param>
 /// <param name="SyncGenres"></param>
 /// <param name="SyncWantToRead">In both directions</param>
-public sealed record HardcoverSyncSettingsDto(bool SyncRatings, bool SyncGenres, bool SyncWantToRead);
+/// <param name="SyncProgress">Only from Kavita to Hardcover</param>
+public sealed record HardcoverSyncSettingsDto(bool SyncRatings, bool SyncGenres, bool SyncWantToRead, bool SyncProgress);
 
 public sealed record HardcoverSyncDto
 {
@@ -41,4 +42,8 @@ public sealed record HardcoverSyncDto
     /// Null when it was never synced
     /// </summary>
     public required HardcoverWantToReadDto? WantToRead { get; init; }
+    /// <summary>
+    /// The last run that sent progress, or failed to. Null when there was none
+    /// </summary>
+    public required HardcoverProgressDto? Progress { get; init; }
 }

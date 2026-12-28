@@ -1,3 +1,4 @@
+import {NgTemplateOutlet} from '@angular/common';
 import {ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {disabled, form, FormField} from '@angular/forms/signals';
@@ -8,9 +9,9 @@ import {watchBackgroundSync} from '../../_helpers/background-sync';
 import {
   HardcoverKey,
   HardcoverKeyStatus,
+  HardcoverShelfResult,
   HardcoverSync,
-  HardcoverSyncSettings,
-  HardcoverWantToReadResult
+  HardcoverSyncSettings
 } from '../../_models/hardcover';
 import {DefaultValuePipe} from '../../_pipes/default-value.pipe';
 import {UtcToLocalTimePipe} from '../../_pipes/utc-to-local-time.pipe';
@@ -24,6 +25,7 @@ import {LoadingComponent} from '../../shared/loading/loading.component';
 @Component({
   selector: 'app-manage-hardcover',
   imports: [
+    NgTemplateOutlet,
     TranslocoDirective,
     TranslocoInjectComponent,
     TranslocoSlotDirective,
@@ -43,7 +45,7 @@ export class ManageHardcoverComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly HardcoverKeyStatus = HardcoverKeyStatus;
-  protected readonly HardcoverWantToReadResult = HardcoverWantToReadResult;
+  protected readonly HardcoverShelfResult = HardcoverShelfResult;
   /**
    * Opens the form for a new key with the permissions already selected
    */
@@ -62,7 +64,7 @@ export class ManageHardcoverComponent implements OnInit {
   protected readonly canSave = computed(() => this.formModel().apiKey.trim().length > 0 && !this.busy());
 
   protected readonly sync = signal<HardcoverSync | null>(null);
-  private readonly syncModel = signal<HardcoverSyncSettings>({syncRatings: false, syncGenres: false, syncWantToRead: false});
+  private readonly syncModel = signal<HardcoverSyncSettings>({syncRatings: false, syncGenres: false, syncWantToRead: false, syncProgress: false});
   /**
    * Without a key everything can still be turned off
    */
@@ -70,6 +72,7 @@ export class ManageHardcoverComponent implements OnInit {
     disabled(path.syncRatings, {when: () => !this.canTurn('syncRatings')});
     disabled(path.syncGenres, {when: () => !this.canTurn('syncGenres')});
     disabled(path.syncWantToRead, {when: () => !this.canTurn('syncWantToRead')});
+    disabled(path.syncProgress, {when: () => !this.canTurn('syncProgress')});
   });
   private readonly watchSync$ = new Subject<void>();
   private readonly starting = signal(false);
