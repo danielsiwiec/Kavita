@@ -4692,6 +4692,15 @@
         "confirm-delete-in-side-nav": "Delete {{name}}? It is also removed from your side nav."
     },
 
+    "manage-auto-smart-filters": {
+        "label": "Auto Smart Filters",
+        "tooltip": "Kavita makes a smart filter for each of your most popular genres, and updates them once a day. Another one, Best Rated, goes to the top of your home page. This replaces all your smart filters, and you can't add, rename or delete any while it is on. You can still add them to your home page and side nav. Turning this off keeps the filters, and you can change them again.",
+        "count-label": "Number of Genres",
+        "count-tooltip": "How many genres get a smart filter, starting with the one that has the most series.",
+        "count-validation": "Enter a number from 1 to 50",
+        "confirm-enable": "This permanently deletes your smart filters, also from your home page and side nav: {{names}}. Continue?"
+    },
+
     "manage-smart-filters": {
         "delete": "{{common.delete}}",
         "no-data": "No smart filters yet",

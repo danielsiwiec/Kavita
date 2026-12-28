@@ -1,6 +1,7 @@
 ﻿using System;
 using System.ComponentModel;
 using Kavita.Models.Attributes;
+using Kavita.Models.DTOs.Dashboard;
 using Kavita.Models.DTOs.Settings;
 
 namespace Kavita.Models.Entities.Enums;
@@ -229,4 +230,11 @@ public enum ServerSettingKey
     /// </summary>
     [Description("DefaultKoboOptimizations")]
     DefaultKoboOptimizations = 47,
+    /// <summary>
+    /// A Json object of type <see cref="Kavita.Models.DTOs.Dashboard.AutoSmartFilterSettingsDto"/>
+    /// </summary>
+    /// <remarks>Only in this fork</remarks>
+    [Description("AutoSmartFilterSettings")]
+    [ExportScrub(ExportScrubKind.Json, typeof(AutoSmartFilterSettingsDto))]
+    AutoSmartFilterSettings = 1002,
 }

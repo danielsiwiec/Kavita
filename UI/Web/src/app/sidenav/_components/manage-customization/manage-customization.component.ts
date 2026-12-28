@@ -2,6 +2,7 @@ import {ChangeDetectionStrategy, Component} from '@angular/core';
 import {CustomizeDashboardStreamsComponent} from "../customize-dashboard-streams/customize-dashboard-streams.component";
 import {CustomizeSidenavStreamsComponent} from "../customize-sidenav-streams/customize-sidenav-streams.component";
 import {ManageExternalSourcesComponent} from "../manage-external-sources/manage-external-sources.component";
+import {ManageAutoSmartFiltersComponent} from "../manage-auto-smart-filters/manage-auto-smart-filters.component";
 import {ManageSmartFiltersComponent} from "../manage-smart-filters/manage-smart-filters.component";
 import {NgbNav, NgbNavContent, NgbNavItem, NgbNavLink, NgbNavOutlet} from "@ng-bootstrap/ng-bootstrap";
 import {TranslocoDirective} from "@jsverse/transloco";
@@ -16,6 +17,7 @@ import {WikiLink} from "../../../_models/wiki";
     CustomizeDashboardStreamsComponent,
     CustomizeSidenavStreamsComponent,
     ManageExternalSourcesComponent,
+    ManageAutoSmartFiltersComponent,
     ManageSmartFiltersComponent,
     NgbNav,
     NgbNavContent,

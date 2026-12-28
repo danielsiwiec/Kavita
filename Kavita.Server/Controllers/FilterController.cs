@@ -27,10 +27,13 @@ public class FilterController(
     IUnitOfWork unitOfWork,
     ILocalizationService localizationService,
     IStreamService streamService,
+    IAutoSmartFilterService autoSmartFilterService,
     ILogger<FilterController> logger,
     IEventHub eventHub)
     : BaseApiController
 {
+    private const string AutoSmartFiltersEnabled = "Auto Smart Filters is on, so smart filters can't be added or changed";
+
     /// <summary>
     /// Creates or Updates the Series filter
     /// </summary>
@@ -125,6 +128,8 @@ public class FilterController(
 
     private async Task ValidateAndSaveFilterUpsert(string filterName, string encodedFilter,  FilterEntityType entityType, CancellationToken ct = default)
     {
+        if (await autoSmartFilterService.IsEnabled(UserId, ct)) throw new KavitaException(AutoSmartFiltersEnabled);
+
         var user = (await unitOfWork.UserRepository.GetUserByIdAsync(UserId, AppUserIncludes.SmartFilters, ct))!;
 
         if (string.IsNullOrWhiteSpace(filterName)) throw new KavitaException("Name must be set");
@@ -180,6 +185,8 @@ public class FilterController(
     public async Task<ActionResult> DeleteFilter(int filterId)
     {
         var ct = HttpContext.RequestAborted;
+        if (await autoSmartFilterService.IsEnabled(UserId, ct)) return BadRequest(AutoSmartFiltersEnabled);
+
         var filter = await unitOfWork.AppUserSmartFilterRepository.GetById(filterId, ct);
         if (filter == null) return Ok();
 
@@ -274,6 +281,8 @@ public class FilterController(
     public async Task<ActionResult> RenameFilter([FromQuery] int filterId, [FromQuery] [Required] string name)
     {
         var ct = HttpContext.RequestAborted;
+        if (await autoSmartFilterService.IsEnabled(UserId, ct)) return BadRequest(AutoSmartFiltersEnabled);
+
         try
         {
             var user = await unitOfWork.UserRepository.GetUserByIdAsync(UserId, AppUserIncludes.SmartFilters, ct);

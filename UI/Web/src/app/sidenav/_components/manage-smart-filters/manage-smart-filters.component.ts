@@ -11,6 +11,7 @@ import {
   viewChild
 } from '@angular/core';
 import {FilterService} from "../../../_services/filter.service";
+import {AutoSmartFilterService} from "../../../_services/auto-smart-filter.service";
 import {SmartFilter} from "../../../_models/metadata/v2/smart-filter";
 import {TranslocoDirective} from "@jsverse/transloco";
 import {APP_BASE_HREF, AsyncPipe, NgTemplateOutlet} from "@angular/common";
@@ -64,6 +65,7 @@ interface FormModel {
 export class ManageSmartFiltersComponent implements OnInit {
 
   private readonly filterService = inject(FilterService);
+  private readonly autoSmartFilterService = inject(AutoSmartFilterService);
   private readonly filterUtilityService = inject(FilterUtilitiesService);
   private readonly seriesService = inject(SeriesService);
   private readonly readingListService = inject(ReadingListService);
@@ -131,6 +133,7 @@ export class ManageSmartFiltersComponent implements OnInit {
   }
 
   ngOnInit() {
+    this.autoSmartFilterService.load();
     this.sideNavService.getSideNavStreams(true).subscribe(streams => {
       this.sideNavFilters.set(new Set(streams.map(stream => stream.smartFilterId)));
     });
@@ -149,6 +152,9 @@ export class ManageSmartFiltersComponent implements OnInit {
         return !this.dashboardFilters().has(item.id);
       case Action.AddToSideNav:
         return !this.sideNavFilters().has(item.id);
+      case Action.Edit:
+      case Action.Delete:
+        return !this.autoSmartFilterService.isEnabled();
     }
 
     return true;

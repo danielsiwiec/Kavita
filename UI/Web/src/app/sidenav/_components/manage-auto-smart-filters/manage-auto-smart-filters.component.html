@@ -1,0 +1,26 @@
+<ng-container *transloco="let t; prefix: 'manage-auto-smart-filters'">
+  @if (autoSmartFilterService.settings()) {
+    <div class="row g-0 mt-2">
+      <app-setting-switch [title]="t('label')" [subtitle]="t('tooltip')" [control]="formGroup.isEnabled">
+        <ng-template>
+          <div class="form-check form-switch float-end">
+            <input type="checkbox" role="switch" class="form-check-input" [formField]="formGroup.isEnabled" (change)="save()">
+          </div>
+        </ng-template>
+      </app-setting-switch>
+    </div>
+
+    <div class="row g-0 mt-4 mb-4">
+      <app-setting-item [title]="t('count-label')" [subtitle]="t('count-tooltip')" [control]="formGroup.count" labelId="auto-smart-filter-count"
+                        [validations]="{required: t('count-validation'), min: t('count-validation'), max: t('count-validation')}">
+        <ng-template #view>
+          {{formGroup.count().value()}}
+        </ng-template>
+        <ng-template #edit>
+          <input id="auto-smart-filter-count" aria-describedby="auto-smart-filter-count-validations" class="form-control" type="number" inputmode="numeric" step="1"
+                 [formField]="formGroup.count" [appFormField]="formGroup.count" appEnterBlur (change)="save()">
+        </ng-template>
+      </app-setting-item>
+    </div>
+  }
+</ng-container>

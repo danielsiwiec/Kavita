@@ -22,6 +22,7 @@ public static class TaskSchedulerConstants
     public const string KavitaPlusDataRefreshId = "kavita+-data-refresh";
     public const string KavitaPlusStackSyncId = "kavita+-stack-sync";
     public const string KavitaPlusWantToReadSyncId = "kavita+-want-to-read-sync";
+    public const string AutoSmartFiltersId = "auto-smart-filters";
     public const string ReadingHistoryAggregationId = "reading-history-aggregation";
     public const string AuthKeyExpirationId = "auth-key-expiration";
     public const string EnsureSideNavId = "ensure-sidenav";

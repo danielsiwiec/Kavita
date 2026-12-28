@@ -25,6 +25,7 @@ import {NgTemplateOutlet} from '@angular/common';
 import {translate, TranslocoModule, TranslocoService} from "@jsverse/transloco";
 import {MetadataBuilderComponent} from "./_components/metadata-builder/metadata-builder.component";
 import {FilterService} from "../_services/filter.service";
+import {AutoSmartFilterService} from "../_services/auto-smart-filter.service";
 import {ToastrService} from '@openng/ngx-toastr';
 import {SortButtonComponent} from "../_single-module/sort-button/sort-button.component";
 import {FilterSettingsBase} from "./filter-settings";
@@ -55,6 +56,7 @@ export class MetadataFilterComponent<TFilter extends number = number, TSort exte
   public readonly utilityService = inject(UtilityService);
   private readonly toastr = inject(ToastrService);
   private readonly filterService = inject(FilterService);
+  private readonly autoSmartFilterService = inject(AutoSmartFilterService);
   protected readonly toggleService = inject(ToggleService);
   protected readonly translocoService = inject(TranslocoService);
   protected readonly filterUtilitiesService = inject(FilterUtilitiesService);
@@ -86,6 +88,7 @@ export class MetadataFilterComponent<TFilter extends number = number, TSort exte
   isSaveDisabled = computed(() => {
     return this.filterSettings().saveDisabled || !this.formGroup.name().value();
   })
+  protected readonly hasAutoSmartFilters = this.autoSmartFilterService.isEnabled;
   isAscendingSort = signal(true);
   updateApplied: number = 0;
 
@@ -116,6 +119,7 @@ export class MetadataFilterComponent<TFilter extends number = number, TSort exte
 
 
   ngOnInit(): void {
+    this.autoSmartFilterService.load();
     this.filterOpen()?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(openState => {
       this.toggleService.set(openState);
     });

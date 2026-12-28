@@ -276,6 +276,9 @@ public class TaskScheduler : ITaskScheduler
             service => service.FlushAsync(CancellationToken.None),
             "*/5 * * * *", RecurringJobOptions);
 
+        RecurringJob.AddOrUpdate<IAutoSmartFilterService>(TaskSchedulerConstants.AutoSmartFiltersId,
+            service => service.RefreshAll(CancellationToken.None),
+            Cron.Daily(Rnd.Next(1, 24), Rnd.Next(0, 60)), RecurringJobOptions);
     }
 
 

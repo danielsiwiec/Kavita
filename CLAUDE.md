@@ -591,3 +591,34 @@ switchMap(() => {
 **Files Modified:** `UI/Web`: `external-rating.component.ts`, `external-rating.component.html`, `rating-modal.component.ts`, `rating-modal.component.html`, `review-card.component.ts`, `review-card.component.html`, `en.json`
 
 Only the display changes. The user's own rating is stored as 0 to 5, and the averages of Kavita and Kavita+ as 0 to 100, so those are divided by 20. The filter on the Kavita+ rating still takes percent, as saved filters contain it.
+
+### Auto Smart Filters
+
+**Purpose:** Kavita makes one smart filter for each of the most popular genres of a user, 10 unless changed, and one with the best rated series, in place of the smart filters the user made. Independent of Hardcover, but works best with its genres. Works without Kavita+.
+
+**Files Added:**
+- `Kavita.Services/AutoSmartFilterService.cs`, `Kavita.API/Services/IAutoSmartFilterService.cs`, `Kavita.Server/Controllers/AutoSmartFilterController.cs`
+- `Kavita.Models/DTOs/Dashboard/AutoSmartFilterDto.cs`
+- `Kavita.Services.Tests/AutoSmartFilterServiceTests.cs`
+- `UI/Web/src/app/sidenav/_components/manage-auto-smart-filters/`, `_services/auto-smart-filter.service.ts`, `_models/auto-smart-filters.ts`
+
+**Files Modified (upstream files, kept to a few lines each):**
+- `Kavita.Server/Controllers/FilterController.cs` - refuses to add, change, rename or delete smart filters while it is on
+- `Kavita.Models/Entities/Enums/ServerSettingKey.cs`, `Kavita.Database/Seed.cs` - the `AutoSmartFilterSettings` server setting, number 1002
+- `Kavita.Services/TaskScheduler.cs`, `Kavita.Models/Constants/TaskSchedulerConstants.cs`, `Kavita.Services/Extensions/ApplicationServiceExtensions.cs` - daily job and registration
+- `UI/Web`: `manage-customization.component.ts`, `manage-customization.component.html`, `en.json` - the switch
+- `UI/Web`: `manage-smart-filters.component.ts` - hides Rename and Delete
+- `UI/Web`: `metadata-filter.component.ts`, `metadata-filter.component.html` - hides the name and Save in the filter panel
+
+#### How to Enable
+
+Settings > Customize > Smart Filters.
+
+#### How It Works
+
+- Every user has their own switch, like their own smart filters. They share one server setting as JSON by user Id, so there is no migration.
+- **Turning it on deletes the smart filters of the user**, together with their places on the home page and side nav. The page asks first and names them. They can't be brought back.
+- Popularity is the number of series with the genre, in libraries the user has access to.
+- **Best Rated goes to the top of the home page by itself**, but only when its filter is new, so the user can move or remove it. It has all series the user or the Hardcover sync rated, best first, and exists as soon as there is one. Genre filters are not added to the home page.
+- The filters are updated once a day and after every genre sync. One whose genre is still popular is kept, so it stays on the home page. It gets the current Id of its genre, because a genre that is no longer used is deleted and gets another Id later.
+- Turning it off leaves the filters to the user, who can change them again.

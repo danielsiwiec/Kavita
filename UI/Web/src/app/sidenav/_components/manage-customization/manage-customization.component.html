@@ -17,7 +17,8 @@
     <li [ngbNavItem]="Tabs.SmartFilters">
       <a ngbNavLink>{{Tabs.SmartFilters | tabTitle}}</a>
       <ng-template ngbNavContent>
-        <app-manage-smart-filters />
+        <app-manage-auto-smart-filters (changed)="smartFilters.loadData()" />
+        <app-manage-smart-filters #smartFilters />
       </ng-template>
     </li>
     <li [ngbNavItem]="Tabs.ExternalSources">
