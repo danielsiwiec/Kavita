@@ -60,6 +60,12 @@ public class KoreaderService(
         // Update the bookScrollId if possible
         var reportedProgress = koreaderBookDto.progress;
         KoreaderHelper.UpdateProgressDto(userProgressDto, koreaderBookDto.progress);
+        // The position on the last page is one short of finished, which only the percentage tells
+        if (koreaderBookDto.percentage >= 1 && file.Pages > 0)
+        {
+            userProgressDto.PageNum = file.Pages;
+            userProgressDto.BookScrollId = null;
+        }
         // readerService.SaveReadingProgress will sync it to the new BookScrollId
         userProgressDto.KoboSpan = null;
 
@@ -91,6 +97,13 @@ public class KoreaderService(
 
         var progressDto = await unitOfWork.AppUserProgressRepository.GetUserProgressDtoAsync(file.ChapterId, userId, ct);
 
+        var pagesRead = progressDto?.PageNum;
+        // KOReader can't open a page after the last one, which is where a finished book is
+        if (pagesRead >= file.Pages && file.Pages > 0)
+        {
+            progressDto!.PageNum = file.Pages - 1;
+        }
+
         // Non-epubs use the pageNum as the progress. KOReader is 1-index based
         var koreaderProgress = $"{progressDto?.PageNum + 1 ?? 0}";
         if (file.Format == MangaFormat.Epub)
@@ -100,7 +113,7 @@ public class KoreaderService(
 
         var response = new KoreaderBookDtoBuilder(bookHash)
             .WithProgress(koreaderProgress)
-            .WithPercentage(progressDto?.PageNum, file.Pages)
+            .WithPercentage(pagesRead, file.Pages)
             .WithDeviceId(settingsDto.InstallId, userId)
             .WithTimestamp(progressDto?.LastModifiedUtc)
             .Build();

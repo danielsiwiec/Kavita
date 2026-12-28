@@ -745,3 +745,17 @@ Settings > Customize > Smart Filters.
 - `Kavita.Models/DTOs/Dashboard/GroupedSeriesDto.cs`, `Kavita.Database/Repositories/SeriesRepository.cs` - neither had Recently Updated Series
 
 A volume shows the average of its rated books. Collections, reading lists and bookmarks have no rating.
+
+### Books Finished in KOReader
+
+**Purpose:** Marks a book as read when KOReader is on its last page. KOReader counts from 1 and sends "page 349 of 349", which Kavita takes as 348 pages read, so no book was ever finished. The position can't tell the last page of an EPUB from the start of its last chapter, but the percentage next to it can: it is exactly 1 at the end.
+
+**Files Added:**
+- `Kavita.Services.Tests/KoreaderServiceTests.cs`
+
+**Files Modified (upstream files, kept to a few lines each):**
+- `Kavita.Services/KoreaderService.cs` - `SaveProgress()` reads the whole book at 100%, like the Kobo sync does for "Finished". `GetProgress()` sends the last page for a finished book, as it sent one after that, which KOReader can't open
+
+Only exactly 100% counts. With a lower limit Kavita would answer 100% to a KOReader that is at 99%, and KOReader would ask to jump to the end each time the book is opened.
+
+In KOReader's continuous view an EPUB never gets to 100%, because KOReader sends the top of the screen there. Page view, its default, does. Files with 0 pages keep the position, as before.
