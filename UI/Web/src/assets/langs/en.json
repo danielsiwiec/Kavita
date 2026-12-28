@@ -4733,7 +4733,7 @@
 
     "manage-auto-smart-filters": {
         "label": "Auto Smart Filters",
-        "tooltip": "Kavita makes a smart filter for each of your most popular genres, and updates them once a day. Another one, Best Rated, goes to the top of your home page. This replaces all your smart filters, and you can't add, rename or delete any while it is on. You can still add them to your home page and side nav. Turning this off keeps the filters, and you can change them again.",
+        "tooltip": "Kavita makes a smart filter for each of your most popular genres, and updates them once a day. Best Rated goes to the top of your home page, and Currently Reading to the top of your side nav. This replaces all your smart filters, and you can't add, rename or delete any while it is on. You can still add them to your home page and side nav. Turning this off keeps the filters, and you can change them again.",
         "count-label": "Number of Genres",
         "count-tooltip": "How many genres get a smart filter, starting with the one that has the most series.",
         "count-validation": "Enter a number from 1 to 50",

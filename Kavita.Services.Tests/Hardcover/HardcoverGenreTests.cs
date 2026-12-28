@@ -243,7 +243,7 @@ public sealed class HardcoverGenreTests(ITestOutputHelper outputHelper) : Hardco
 
         await Sync();
 
-        Assert.Equal(["Original", "Fantasy"], await Context.AppUserSmartFilter.OrderBy(f => f.Id).Select(f => f.Name).ToListAsync());
+        Assert.Equal(["Currently Reading", "Original", "Fantasy"], await Context.AppUserSmartFilter.OrderBy(f => f.Id).Select(f => f.Name).ToListAsync());
     }
 
     private void RespondWithMappings(params (string GoodreadsId, string Title, string Genre, int Votes)[] genres)

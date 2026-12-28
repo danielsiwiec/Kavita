@@ -1,5 +1,6 @@
 using Kavita.API.Database;
 using Kavita.API.Services.SignalR;
+using Kavita.Common.Helpers;
 using Kavita.Database;
 using Kavita.Database.Tests;
 using Kavita.Models.Builders;
@@ -12,6 +13,7 @@ using Kavita.Models.DTOs.Filtering.v2.SortFields;
 using Kavita.Models.DTOs.SignalR;
 using Kavita.Models.Entities;
 using Kavita.Models.Entities.Enums;
+using Kavita.Models.Entities.Progress;
 using Kavita.Models.Entities.User;
 using Kavita.Services.Builders;
 using Kavita.Services.Helpers.SmartFilter;
@@ -47,7 +49,7 @@ public class AutoSmartFilterServiceTests(ITestOutputHelper outputHelper) : Abstr
 
         Assert.Equal(["Fantasy", "Horror"], await Filters());
         Assert.Empty(await _context.AppUserDashboardStream.Where(s => s.SmartFilter != null).ToListAsync());
-        Assert.Empty(await _context.AppUserSideNavStream.Where(s => s.SmartFilter != null).ToListAsync());
+        Assert.Equal([("Currently Reading", 0)], await SideNav());
         Assert.True(await CreateService().IsEnabled(_userId));
     }
 
@@ -57,7 +59,7 @@ public class AutoSmartFilterServiceTests(ITestOutputHelper outputHelper) : Abstr
         await Setup();
         await TurnOn(1);
 
-        var filter = Assert.IsType<SeriesFilterV2Dto>(SmartFilterHelper.Decode((await _context.AppUserSmartFilter.SingleAsync()).Filter));
+        var filter = Assert.IsType<SeriesFilterV2Dto>(SmartFilterHelper.Decode((await _context.AppUserSmartFilter.SingleAsync(f => f.Name == "Fantasy")).Filter));
 
         var statement = Assert.Single(filter.Statements);
         Assert.Equal("Fantasy", filter.Name);
@@ -108,7 +110,7 @@ public class AutoSmartFilterServiceTests(ITestOutputHelper outputHelper) : Abstr
 
         await CreateService().RefreshAll();
 
-        var filter = Assert.IsType<SeriesFilterV2Dto>(SmartFilterHelper.Decode((await _context.AppUserSmartFilter.SingleAsync()).Filter));
+        var filter = Assert.IsType<SeriesFilterV2Dto>(SmartFilterHelper.Decode((await _context.AppUserSmartFilter.SingleAsync(f => f.Name == "Fantasy")).Filter));
         Assert.Equal($"{await GenreId("Fantasy")}", Assert.Single(filter.Statements).Value);
     }
 
@@ -150,7 +152,7 @@ public class AutoSmartFilterServiceTests(ITestOutputHelper outputHelper) : Abstr
         Assert.Equal(["My Favorites"], await Filters());
         Assert.False(await CreateService().IsEnabled(_userId));
         // Has access to no library, so there are no genres to choose from
-        Assert.False(await _context.AppUserSmartFilter.AnyAsync(f => f.AppUserId == other.Id));
+        Assert.Equal(["Currently Reading"], await _context.AppUserSmartFilter.Where(f => f.AppUserId == other.Id).Select(f => f.Name).ToListAsync());
     }
 
     [Fact]
@@ -214,6 +216,66 @@ public class AutoSmartFilterServiceTests(ITestOutputHelper outputHelper) : Abstr
         Assert.Equal(["Best Rated", "Fantasy"], (await Filters()).Order());
     }
 
+    [Fact]
+    public async Task PutsWhatIsCurrentlyReadOnTopOfTheSideNav()
+    {
+        await Setup();
+        await PinToSideNav("want-to-read", 1);
+        await PinToSideNav("books", 2);
+        await Read("Finished", 10);
+        await Read("Started first", 1);
+        await Read("Started last", 9);
+
+        await TurnOn(1);
+
+        Assert.Equal([("Currently Reading", 0), ("want-to-read", 2), ("books", 3)], await SideNav());
+
+        var filter = Assert.IsType<SeriesFilterV2Dto>(SmartFilterHelper.Decode((await _context.AppUserSmartFilter.SingleAsync(f => f.Name == "Currently Reading")).Filter));
+        var series = await _unitOfWork.SeriesRepository.GetSeriesDtoForLibraryIdAsync(_userId, UserParams.Infinite, filter);
+        Assert.Equal(["Started last", "Started first"], series.Select(s => s.Name));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LeavesTheSideNavToTheUserAfterwards(bool isRemoved)
+    {
+        await Setup();
+        await PinToSideNav("books", 1);
+        await TurnOn(1);
+        if (isRemoved) await _context.AppUserSideNavStream.Where(s => s.Name == "Currently Reading").ExecuteDeleteAsync();
+        else await _context.AppUserSideNavStream.Where(s => s.Name == "Currently Reading").ExecuteUpdateAsync(s => s.SetProperty(x => x.Order, 7));
+
+        await CreateService().RefreshAll();
+
+        Assert.Equal(isRemoved ? [("books", 2)] : [("books", 2), ("Currently Reading", 7)], await SideNav());
+    }
+
+    private async Task<List<(string, int)>> SideNav()
+    {
+        var streams = await _context.AppUserSideNavStream.AsNoTracking().Where(s => s.AppUserId == _userId).OrderBy(s => s.Order).ToListAsync();
+        return streams.Select(s => (s.Name, s.Order)).ToList();
+    }
+
+    private async Task PinToSideNav(string name, int order)
+    {
+        _context.AppUserSideNavStream.Add(new AppUserSideNavStream { Name = name, Order = order, IsProvided = true, StreamType = SideNavStreamType.WantToRead, Visible = true, AppUserId = _userId });
+        await _context.SaveChangesAsync();
+    }
+
+    private async Task Read(string name, int pagesRead)
+    {
+        _context.ChangeTracker.Clear();
+        var chapter = new ChapterBuilder("1").WithPages(10).Build();
+        var volume = new VolumeBuilder("1").WithChapter(chapter).Build();
+        var series = new SeriesBuilder(name).WithVolume(volume).Build();
+        series.LibraryId = _library.Id;
+        _context.Series.Add(series);
+        await _context.SaveChangesAsync();
+        _context.AppUserProgresses.Add(new AppUserProgress { AppUserId = _userId, LibraryId = _library.Id, SeriesId = series.Id, VolumeId = volume.Id, ChapterId = chapter.Id, PagesRead = pagesRead });
+        await _context.SaveChangesAsync();
+    }
+
     private async Task<List<(string, int)>> HomePage()
     {
         var streams = await _context.AppUserDashboardStream.AsNoTracking().Where(s => s.AppUserId == _userId).OrderBy(s => s.Order).ToListAsync();
@@ -234,7 +296,8 @@ public class AutoSmartFilterServiceTests(ITestOutputHelper outputHelper) : Abstr
 
     private Task TurnOn(int count) => CreateService().UpdateSettings(_userId, new AutoSmartFilterDto { IsEnabled = true, Count = count });
 
-    private Task<List<string>> Filters() => _context.AppUserSmartFilter.Where(f => f.AppUserId == _userId).OrderBy(f => f.Id).Select(f => f.Name).ToListAsync();
+    // All but the one that is always there
+    private Task<List<string>> Filters() => _context.AppUserSmartFilter.Where(f => f.AppUserId == _userId && f.Name != "Currently Reading").OrderBy(f => f.Id).Select(f => f.Name).ToListAsync();
 
     private Task<int> GenreId(string title) => _context.Genre.Where(g => g.Title == title).Select(g => g.Id).SingleAsync();
 

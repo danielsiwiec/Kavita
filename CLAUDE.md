@@ -701,7 +701,7 @@ Kavita lists series and Hardcover shelves books, so a series belongs on the list
 
 ### Auto Smart Filters
 
-**Purpose:** Kavita makes one smart filter for each of the most popular genres of a user, 10 unless changed, and one with the best rated series, in place of the smart filters the user made. Independent of Hardcover, but works best with its genres. Works without Kavita+.
+**Purpose:** Kavita makes one smart filter for each of the most popular genres of a user, 10 unless changed, one with the best rated series and one with those the user is reading, in place of the smart filters the user made. Independent of Hardcover, but works best with its genres. Works without Kavita+.
 
 **Files Added:**
 - `Kavita.Services/AutoSmartFilterService.cs`, `Kavita.API/Services/IAutoSmartFilterService.cs`, `Kavita.Server/Controllers/AutoSmartFilterController.cs`
@@ -727,6 +727,7 @@ Settings > Customize > Smart Filters.
 - **Turning it on deletes the smart filters of the user**, together with their places on the home page and side nav. The page asks first and names them. They can't be brought back.
 - Popularity is the number of series with the genre, in libraries the user has access to.
 - **Best Rated goes to the top of the home page by itself**, but only when its filter is new, so the user can move or remove it. It has all series the user or the Hardcover sync rated, best first, and exists as soon as there is one. Genre filters are not added to the home page.
+- **Currently Reading goes to the top of the side nav** in the same way. It has every series that is started but not finished, the last read first, also those that are too old for On Deck. It is always there, even when nothing is being read, so it keeps its place.
 - The filters are updated once a day and after every genre sync. One whose genre is still popular is kept, so it stays on the home page. It gets the current Id of its genre, because a genre that is no longer used is deleted and gets another Id later.
 - Turning it off leaves the filters to the user, who can change them again.
 
