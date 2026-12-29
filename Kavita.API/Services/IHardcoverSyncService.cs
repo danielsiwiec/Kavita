@@ -5,7 +5,7 @@ using Kavita.Models.DTOs.Hardcover;
 namespace Kavita.API.Services;
 
 /// <summary>
-/// Brings ratings and genres from Hardcover, keeps Want to Read the same there and in Kavita, and sends the reading progress there
+/// Brings ratings and genres from Hardcover, keeps Want to Read the same there and in Kavita, and sends the reading progress and highlights there
 /// </summary>
 public interface IHardcoverSyncService
 {
@@ -18,7 +18,7 @@ public interface IHardcoverSyncService
     Task Sync(CancellationToken ct = default);
 
     /// <summary>
-    /// Only sends the reading progress, if that is turned on. Asks Hardcover for nothing when there is no new progress, so it can run often
+    /// Only sends the reading progress and highlights, as far as that is turned on. Asks Hardcover for nothing when there are no new ones, so it can run often
     /// </summary>
-    Task SyncProgress(CancellationToken ct = default);
+    Task SyncReading(CancellationToken ct = default);
 }

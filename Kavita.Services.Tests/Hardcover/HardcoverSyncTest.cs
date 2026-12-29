@@ -99,9 +99,9 @@ public abstract class HardcoverSyncTest(ITestOutputHelper outputHelper) : Abstra
         return status;
     }
 
-    protected Task TurnOn(bool ratings = false, bool genres = false, bool wantToRead = false, bool progress = false)
+    protected Task TurnOn(bool ratings = false, bool genres = false, bool wantToRead = false, bool progress = false, bool highlights = false)
     {
-        return CreateSettings().UpdateSyncSettings(new HardcoverSyncSettingsDto(ratings, genres, wantToRead, progress));
+        return CreateSettings().UpdateSyncSettings(new HardcoverSyncSettingsDto(ratings, genres, wantToRead, progress, highlights));
     }
 
     protected AutoSmartFilterService CreateAutoSmartFilters() => new(UnitOfWork, Substitute.For<IEventHub>());
@@ -118,6 +118,7 @@ public abstract class HardcoverSyncTest(ITestOutputHelper outputHelper) : Abstra
         return new HardcoverSyncService(UnitOfWork, CreateSettings(), repository, new HardcoverBookFinder(client), new HardcoverRatingWriter(repository, stateFile),
             new HardcoverGenreWriter(repository, stateFile), new HardcoverWantToReadSync(UnitOfWork, shelf, Substitute.For<ILogger<HardcoverWantToReadSync>>()),
             new HardcoverProgressSync(repository, BookProgress, shelf, stateFile, Substitute.For<ILogger<HardcoverProgressSync>>()),
+            new HardcoverHighlightSync(UnitOfWork, repository, BookProgress, CreateSettings(), new HardcoverJournal(client), stateFile, Substitute.For<ILogger<HardcoverHighlightSync>>()),
             CreateAutoSmartFilters(), stateFile, Substitute.For<ILogger<HardcoverSyncService>>());
     }
 

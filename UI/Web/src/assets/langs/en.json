@@ -3051,7 +3051,7 @@
     },
 
     "manage-hardcover": {
-        "description": "Brings ratings and genres from Hardcover, keeps your Want to Read shelf there and in Kavita the same, and shows there what you are reading. Kavita+ is not needed.",
+        "description": "Brings ratings and genres from Hardcover, keeps your Want to Read shelf there and in Kavita the same, and shows there what you are reading and highlighting. Kavita+ is not needed.",
         "key-label": "API Key",
         "key-tooltip": "{{createLink}} in your Hardcover account. The permissions Kavita needs are already selected there. The key is checked before it is saved, and not shown again.",
         "create-key": "Create a key",
@@ -3079,15 +3079,19 @@
         "progress-label": "Sync Reading Progress",
         "progress-tooltip": "Tells Hardcover what you are reading and how far you are, whether you read in Kavita or on a device that syncs with it. A book you have read 1% of becomes Currently Reading, and a finished one Read. Progress there only moves forward, and books you have already read there stay as they are. Nothing comes back to Kavita.",
         "progress-status": "Last sent {{date}}: {{started}} started, {{updated}} further along, {{finished}} finished.",
+        "highlights-label": "Sync Highlights",
+        "highlights-tooltip": "Adds what you highlight to your reading journal on Hardcover as quotes, with your notes below them, whether you do it in Kavita or on a device that syncs with it. Only you can see them, unless you change that on Hardcover. When you change or remove a highlight, its quote is changed or removed as well. Quotes you wrote on Hardcover are left alone, and nothing comes back to Kavita.",
+        "highlights-status": "Highlights on Hardcover: {{count}}.",
+        "highlights-changes": "Last sent {{date}}: {{added}} added, {{updated}} changed, {{removed}} removed.",
         "shelf-empty": "Hardcover showed no books at all, so nothing was changed.",
-        "shelf-missing-permission": "The key may not read or change your shelf. Create a new one with the link above.",
+        "shelf-missing-permission": "The key may not read or change your shelf or journal. Create a new one with the link above.",
         "shelf-failed": "Hardcover could not be read or changed. The next sync tries again.",
         "sync-now": "Sync Now",
         "syncing": "Syncing",
         "running": "Looked up {{checked}} of {{total}} books. This continues when you leave the page.",
         "synced": "Last synced {{date}}. {{found}} of {{total}} books are on Hardcover.",
         "failed": "Hardcover could not be read on {{date}}, after {{checked}} of {{total}} books. Check the key. The next sync continues from there.",
-        "schedule": "Syncs once a day, and sends reading progress every hour. New books are looked up daily, and the others once a month."
+        "schedule": "Syncs once a day, and sends reading progress and highlights every hour. New books are looked up daily, and the others once a month."
     },
 
     "manage-kobo": {

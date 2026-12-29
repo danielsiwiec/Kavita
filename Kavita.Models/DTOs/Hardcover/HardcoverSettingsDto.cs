@@ -28,4 +28,8 @@ public sealed record HardcoverSettingsDto
     /// Tell Hardcover which books the user is reading, how far they are, and which they finished
     /// </summary>
     public bool SyncProgress { get; set; }
+    /// <summary>
+    /// Add what the user highlights to the reading journal on Hardcover
+    /// </summary>
+    public bool SyncHighlights { get; set; }
 }

@@ -21,6 +21,7 @@ public class HardcoverSyncService(
     HardcoverGenreWriter genreWriter,
     HardcoverWantToReadSync wantToReadSync,
     HardcoverProgressSync progressSync,
+    HardcoverHighlightSync highlightSync,
     IAutoSmartFilterService autoSmartFilterService,
     HardcoverStateFile stateFile,
     ILogger<HardcoverSyncService> logger)
@@ -37,7 +38,7 @@ public class HardcoverSyncService(
 
         return new HardcoverSyncDto
         {
-            Settings = new HardcoverSyncSettingsDto(settings.SyncRatings, settings.SyncGenres, settings.SyncWantToRead, settings.SyncProgress),
+            Settings = new HardcoverSyncSettingsDto(settings.SyncRatings, settings.SyncGenres, settings.SyncWantToRead, settings.SyncProgress, settings.SyncHighlights),
             IsRunning = RunLock.CurrentCount == 0,
             LastRunUtc = state.LastRunUtc,
             HasFailed = state.HasFailed,
@@ -47,7 +48,9 @@ public class HardcoverSyncService(
             RatedCount = found.Count(b => b.Rating != null),
             GenreCount = state.ChapterGenres.Count,
             WantToRead = state.WantToRead,
-            Progress = state.Progress
+            Progress = state.Progress,
+            HighlightCount = state.SentHighlights.Values.Count(h => h.QuoteId != null),
+            Highlights = state.Highlights
         };
     }
 
@@ -73,7 +76,7 @@ public class HardcoverSyncService(
     }
 
     [AutomaticRetry(Attempts = 0)]
-    public async Task SyncProgress(CancellationToken ct = default)
+    public async Task SyncReading(CancellationToken ct = default)
     {
         if (!await RunLock.WaitAsync(TimeSpan.Zero, ct)) return;
 
@@ -81,7 +84,7 @@ public class HardcoverSyncService(
         try
         {
             settings = await hardcoverService.GetSettings(ct);
-            if (settings.SyncProgress && settings.ApiKey.Length > 0) await SyncProgress(settings.ApiKey, ct);
+            if (settings.ApiKey.Length > 0) await SyncReading(settings, ct);
         }
         finally
         {
@@ -92,19 +95,23 @@ public class HardcoverSyncService(
         if (settings != await hardcoverService.GetSettings(ct)) await Sync(ct);
     }
 
-    private async Task SyncProgress(string apiKey, CancellationToken ct)
+    private async Task SyncReading(HardcoverSettingsDto settings, CancellationToken ct)
     {
+        if (!settings.SyncProgress && !settings.SyncHighlights) return;
+
         var state = await stateFile.Load(ct);
         var user = await unitOfWork.UserRepository.GetDefaultAdminUser(ct: ct);
-        var changes = await progressSync.GetChanges(user.Id, state, ct);
-        if (changes.Count == 0) return;
+        var progress = settings.SyncProgress ? await progressSync.GetChanges(user.Id, state, ct) : [];
+        var highlights = settings.SyncHighlights ? await highlightSync.GetChanges(user.Id, state, ct) : HighlightChanges.None;
+        if (progress.Count == 0 && highlights.IsEmpty) return;
 
         // A book added today was not looked up yet
         var books = await libraryBookRepository.GetBooksForUserAsync(user.Id, ct);
-        var changedChapters = changes.Select(c => c.ChapterId).ToHashSet();
-        await LookUp(apiKey, books.Where(b => changedChapters.Contains(b.ChapterId)).ToList(), state, ct);
+        var changedChapters = progress.Select(p => p.ChapterId).Concat(highlights.Changed.Select(h => h.ChapterId)).ToHashSet();
+        await LookUp(settings.ApiKey, books.Where(b => changedChapters.Contains(b.ChapterId)).ToList(), state, ct);
 
-        await progressSync.Sync(apiKey, changes, books, state, ct);
+        if (progress.Count > 0) await progressSync.Sync(settings.ApiKey, progress, books, state, ct);
+        if (!highlights.IsEmpty) await highlightSync.Sync(settings.ApiKey, user.Id, highlights, books, state, ct);
     }
 
     private async Task Sync(HardcoverSettingsDto settings, CancellationToken ct)
@@ -155,6 +162,11 @@ public class HardcoverSyncService(
         if (settings.SyncWantToRead && settings.ApiKey.Length > 0)
         {
             state.WantToRead = await wantToReadSync.Sync(settings.ApiKey, userId, books, state, ct);
+        }
+
+        if (settings.SyncHighlights && settings.ApiKey.Length > 0)
+        {
+            await highlightSync.Sync(settings.ApiKey, userId, await highlightSync.GetChanges(userId, state, ct), books, state, ct);
         }
     }
 
@@ -218,6 +230,7 @@ public class HardcoverSyncService(
 
     private static bool CanLookUp(HardcoverSettingsDto settings)
     {
-        return settings.ApiKey.Length > 0 && (settings.SyncRatings || settings.SyncGenres || settings.SyncWantToRead || settings.SyncProgress);
+        return settings.ApiKey.Length > 0
+            && (settings.SyncRatings || settings.SyncGenres || settings.SyncWantToRead || settings.SyncProgress || settings.SyncHighlights);
     }
 }

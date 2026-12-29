@@ -135,6 +135,8 @@ public static class ApplicationServiceExtensions
         services.AddScoped<HardcoverShelf>();
         services.AddScoped<HardcoverWantToReadSync>();
         services.AddScoped<HardcoverProgressSync>();
+        services.AddScoped<HardcoverJournal>();
+        services.AddScoped<HardcoverHighlightSync>();
         services.AddScoped<IHardcoverSyncService, HardcoverSyncService>();
         services.AddScoped<IAutoSmartFilterService, AutoSmartFilterService>();
         services.AddScoped<IKavitaPlusAuditService, KavitaPlusAuditService>();

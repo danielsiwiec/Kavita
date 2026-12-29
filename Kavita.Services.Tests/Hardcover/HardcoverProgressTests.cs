@@ -153,7 +153,7 @@ public sealed class HardcoverProgressTests(ITestOutputHelper outputHelper) : Har
         await Sync();
 
         RestartHardcover();
-        await CreateService().SyncProgress();
+        await CreateService().SyncReading();
 
         Assert.Empty(Hardcover.CallLog);
         Assert.Equal((HardcoverShelfResult.Success, 1, 0, 0), await Status());
@@ -404,7 +404,7 @@ public sealed class HardcoverProgressTests(ITestOutputHelper outputHelper) : Har
     private Task SyncProgress()
     {
         SimulateHardcover();
-        return CreateService().SyncProgress();
+        return CreateService().SyncReading();
     }
 
     private void SimulateHardcover()

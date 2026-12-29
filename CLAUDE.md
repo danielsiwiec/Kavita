@@ -44,7 +44,7 @@ If upstream adds or renames a .NET project, update the per-project `COPY *.cspro
 
 ## Commit Guidelines
 
-1. **One commit per feature** - Put later changes of a feature into its commit with `git commit --fixup <commit>` and `git rebase -i --autosquash upstream/develop`. Then a rebase never stops at code that a later commit removes. The order only matters for Hardcover, which uses Auto Smart Filters, and for its reading progress, which comes after Real Progress in Books
+1. **One commit per feature** - Put later changes of a feature into its commit with `git commit --fixup <commit>` and `git rebase -i --autosquash upstream/develop`. Then a rebase never stops at code that a later commit removes. The order only matters for Hardcover, which uses Auto Smart Filters, and for its reading progress and highlights, which come after Real Progress in Books
 2. **Avoid modifying upstream files unnecessarily** - Only change what's needed for your feature
 3. **Don't sync entire directories** - Cherry-pick specific changes to avoid overwriting upstream updates
 4. **Check for upstream changes** before committing files that might have been updated upstream
@@ -594,7 +594,7 @@ Only the display changes. The user's own rating is stored as 0 to 5, and the ave
 
 ### Hardcover
 
-**Purpose:** Connects the default admin's library with their [Hardcover](https://hardcover.app) account. Four independent switches: **Sync Ratings** fills Kavita's own ratings with the averages on Hardcover and links to the page of each book, **Sync Genres** replaces the genres of books, **Sync Want to Read** keeps the Want to Read shelf and Want To Read the same in both directions, and **Sync Reading Progress** tells Hardcover what the user is reading, how far they are, and what they finished. All run once a day, and the progress every hour. Works without Kavita+, and is not related to the Hardcover connection of Kavita+ under Settings > Connections. It replaced a sync with Goodreads, which has no API.
+**Purpose:** Connects the default admin's library with their [Hardcover](https://hardcover.app) account. Five independent switches: **Sync Ratings** fills Kavita's own ratings with the averages on Hardcover and links to the page of each book, **Sync Genres** replaces the genres of books, **Sync Want to Read** keeps the Want to Read shelf and Want To Read the same in both directions, **Sync Reading Progress** tells Hardcover what the user is reading, how far they are, and what they finished, and **Sync Highlights** adds what the user highlights to their reading journal there. All run once a day, and the last two every hour. Works without Kavita+, and is not related to the Hardcover connection of Kavita+ under Settings > Connections. It replaced a sync with Goodreads, which has no API.
 
 **Files Added:**
 - `Kavita.Services/Hardcover/HardcoverService.cs`, `HardcoverClient.cs`, `HardcoverJson.cs` - settings and the key, and requests to the API
@@ -605,6 +605,7 @@ Only the display changes. The user's own rating is stored as 0 to 5, and the ave
 - `Kavita.Services/Hardcover/HardcoverGenreWriter.cs`, `GenrePicker.cs` - genres, and picking those which readers agree on
 - `Kavita.Services/Hardcover/HardcoverWantToReadSync.cs`, `WantToReadPlan.cs`, `HardcoverShelf.cs` - Want to Read: a run, deciding what to change, and the shelf
 - `Kavita.Services/Hardcover/HardcoverProgressSync.cs` - reading progress
+- `Kavita.Services/Hardcover/HardcoverHighlightSync.cs`, `HardcoverJournal.cs` - highlights: a run, and the quotes in the journal
 - `Kavita.API/Services/IHardcoverService.cs`, `IHardcoverSyncService.cs`, `Kavita.Server/Controllers/HardcoverController.cs`
 - `Kavita.API/Repositories/ILibraryBookRepository.cs`, `Kavita.Database/Repositories/LibraryBookRepository.cs`
 - `Kavita.Models/DTOs/Hardcover/`
@@ -621,7 +622,7 @@ Only the display changes. The user's own rating is stored as 0 to 5, and the ave
 
 #### How to Enable
 
-Settings > Server > Hardcover. Create a key with the link on the page, and paste it. Keys expire after the time chosen on Hardcover. Every change of a switch starts a run. The log has one line for each: `Synced with Hardcover ...`, `Synced Want to Read with Hardcover ...`, and `Sent reading progress to Hardcover ...`. Books scanned before this feature existed need one forced library scan to pick up their Goodreads Ids.
+Settings > Server > Hardcover. Create a key with the link on the page, and paste it. Keys expire after the time chosen on Hardcover. Every change of a switch starts a run. The log has one line for each: `Synced with Hardcover ...`, `Synced Want to Read with Hardcover ...`, `Sent reading progress to Hardcover ...`, and `Sent highlights to Hardcover ...`. Books scanned before this feature existed need one forced library scan to pick up their Goodreads Ids.
 
 The settings are JSON in one server setting, like the Kobo defaults, so there is no migration.
 
@@ -630,9 +631,10 @@ The settings are JSON in one server setting, like the Kobo defaults, so there is
 1. Look up books that are new, have corrected metadata or a new Goodreads Id, or were last checked 30 days ago. The first run over 700 books takes four minutes, and saves as it goes. After 5 failures in a row it gives up, and the next one continues there.
 2. Write ratings, links and genres for what is known by now.
 3. Send new reading progress.
-4. Compare Want to Read. It comes last, as a book leaves the shelf when the user starts it.
+4. Compare Want to Read. It comes after the progress, as a book leaves the shelf when the user starts it.
+5. Send new, changed and removed highlights.
 
-The hourly run only does step 3, and looks up started books that are new. Without new progress it asks Hardcover for nothing.
+The hourly run only does steps 3 and 5, and looks up books they need that are new. Without new progress and highlights it asks Hardcover for nothing.
 
 Only one run goes at a time. A switch that is changed during a run makes it start over at the end.
 
@@ -703,11 +705,25 @@ Only goes from Kavita to Hardcover. The percentage is the one Kavita shows (see 
 - Hardcover calculates its percentage from the pages of the edition, so these are sent too. A read is a separate entry below the book, and changing the status adds or finishes one, so the book is read again after that.
 - Of several copies in the library the furthest one counts. Books that are not on Hardcover, like magazines, are left out.
 
+#### Highlights
+
+Only goes from Kavita to Hardcover, for every annotation of the user in a book, no matter if it was made in Kavita, on a Kobo or in KOReader. Each becomes a quote in the reading journal, with the day it was made, and the page if Hardcover knows how many the edition has. The note goes below the text, as a quote has only one.
+
+- **Quotes are private**, also when the profile is public. An update only sends the text, so the user can show a quote to others on Hardcover.
+- `hardcover-sync.json` remembers which highlight became which quote, and what was sent. A highlight that is changed or removed in Kavita is changed or removed there.
+- **When a book leaves the library, its quotes stay.** Kavita loses the highlights with it.
+- **What the user removes on Hardcover stays removed**, and quotes they wrote there are never changed. When a highlight has the same text as one of these, it is not sent.
+- Before sending anything the quotes on Hardcover are read, so nothing is added twice without the state file, or when an answer got lost. Those of the sync have `"source": "Kavita"` in their `custom` field. Hardcover drops it from `metadata`, where it only keeps the position.
+- Turning it off keeps the quotes. Each one is a request, so the first run with a hundred of them takes two minutes, and stops when it is turned off.
+- The documentation of the API is at https://github.com/hardcoverapp/hardcover-docs, in `src/content/docs/api`.
+
+**Never try this out with a real key** either.
+
 #### The Key
 
 - **The API never returns the key**, only whether there is one, as `KAVITA_DISABLE_AUTH` makes every visitor an admin. It is stored as plain text in the database, like the SMTP password, and is scrubbed from debug exports.
 - A key is only saved once Hardcover accepted it, so a typo never replaces a working key. It is checked with a search of the catalog, so a key that may only do that is accepted, and a missing permission for the shelf shows up below its switch.
-- It needs `read:catalog`, and `read:me:content`, `read:library` and `write:library` for Want to Read and reading progress.
+- It needs `read:catalog`, and `read:me:content`, `read:library` and `write:library` for Want to Read and reading progress. Highlights need `read:journal` as well.
 - A wrong key answers with 401. A key without the permission answers with 403 and `insufficient_scope`, and any other 403 is a blocked request.
 - A free account may send 60 requests a minute, 10 at once, and 5,000 a day. `HardcoverClient` waits a second between requests. The API is in beta.
 
@@ -849,4 +865,4 @@ Test the plugin with `docker run --rm -v $PWD/KOReader:/p -w /p alpine sh -c "ap
 #### Why Not These Approaches
 
 - **Sending all highlights every time**: Kavita could not tell a deleted highlight from a book that was opened on a new device, and would undo changes made in Kavita
-- **Hardcover's journal**: has no positions, and is public if the profile is
+- **Only sending them to Hardcover**: it knows the page at best, and has no book to show them in. Hardcover's Sync Highlights passes them on from Kavita

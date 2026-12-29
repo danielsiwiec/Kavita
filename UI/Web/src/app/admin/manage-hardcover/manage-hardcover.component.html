@@ -124,6 +124,30 @@
         }
       </div>
 
+      <div class="row g-0 mt-4">
+        <app-setting-switch [title]="t('highlights-label')" [subtitle]="t('highlights-tooltip')" [control]="syncForm.syncHighlights">
+          <ng-template>
+            <div class="form-check form-switch float-end">
+              <input type="checkbox" role="switch" class="form-check-input" [formField]="syncForm.syncHighlights" (change)="saveSyncSettings()">
+            </div>
+          </ng-template>
+        </app-setting-switch>
+        @if (sync.settings.syncHighlights) {
+          <div class="mt-1" role="status">
+            @if (sync.highlightCount > 0 || sync.highlights) {
+              {{t('highlights-status', {count: sync.highlightCount})}}
+            }
+            @if (sync.highlights; as result) {
+              @if (result.result === HardcoverShelfResult.Success) {
+                {{t('highlights-changes', {date: (result.runUtc | utcToLocalTime), added: result.addedCount, updated: result.updatedCount, removed: result.removedCount})}}
+              } @else {
+                <ng-container [ngTemplateOutlet]="problem" [ngTemplateOutletContext]="{$implicit: result.result}" />
+              }
+            }
+          </div>
+        }
+      </div>
+
       <ng-template #problem let-result>
         @switch (result) {
           @case (HardcoverShelfResult.EmptyLibrary) {

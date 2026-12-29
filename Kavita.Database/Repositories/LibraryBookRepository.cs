@@ -77,6 +77,31 @@ public class LibraryBookRepository(DataContext context) : ILibraryBookRepository
         return books.OrderByDescending(b => b.PagesRead).DistinctBy(b => b.ChapterId).ToList();
     }
 
+    public async Task<IList<HighlightDto>> GetHighlightsAsync(int userId, CancellationToken ct = default)
+    {
+        var libraryIds = await context.Library
+            .GetUserLibraries(userId)
+            .ToListAsync(ct);
+
+        return await context.AppUserAnnotation
+            .Where(a => a.AppUserId == userId && !string.IsNullOrWhiteSpace(a.SelectedText))
+            .Where(a => libraryIds.Contains(a.Chapter.Volume.Series.LibraryId))
+            .Where(a => a.Chapter.Volume.Series.Library.Type == LibraryType.Book || a.Chapter.Volume.Series.Library.Type == LibraryType.LightNovel)
+            .OrderBy(a => a.CreatedUtc)
+            .ThenBy(a => a.Id)
+            .Select(a => new HighlightDto
+            {
+                Id = a.Id,
+                ChapterId = a.ChapterId,
+                Text = a.SelectedText,
+                Comment = a.CommentPlainText,
+                Created = a.Created,
+                PageNumber = a.PageNumber,
+                XPath = a.XPath
+            })
+            .ToListAsync(ct);
+    }
+
     public async Task<UserRatingsDto> GetRatingsAsync(int userId, int seriesId, CancellationToken ct = default)
     {
         var series = await context.AppUserRating

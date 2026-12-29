@@ -49,7 +49,7 @@ export class ManageHardcoverComponent implements OnInit {
   /**
    * Opens the form for a new key with the permissions already selected
    */
-  protected readonly CreateKeyUrl = 'https://hardcover.app/account/api/keys/new?scope=read:catalog+read:me:content+read:library+write:library';
+  protected readonly CreateKeyUrl = 'https://hardcover.app/account/api/keys/new?scope=read:catalog+read:me:content+read:library+write:library+read:journal';
 
   private readonly formModel = signal({apiKey: ''});
   protected readonly formGroup = form(this.formModel);
@@ -64,7 +64,7 @@ export class ManageHardcoverComponent implements OnInit {
   protected readonly canSave = computed(() => this.formModel().apiKey.trim().length > 0 && !this.busy());
 
   protected readonly sync = signal<HardcoverSync | null>(null);
-  private readonly syncModel = signal<HardcoverSyncSettings>({syncRatings: false, syncGenres: false, syncWantToRead: false, syncProgress: false});
+  private readonly syncModel = signal<HardcoverSyncSettings>({syncRatings: false, syncGenres: false, syncWantToRead: false, syncProgress: false, syncHighlights: false});
   /**
    * Without a key everything can still be turned off
    */
@@ -73,6 +73,7 @@ export class ManageHardcoverComponent implements OnInit {
     disabled(path.syncGenres, {when: () => !this.canTurn('syncGenres')});
     disabled(path.syncWantToRead, {when: () => !this.canTurn('syncWantToRead')});
     disabled(path.syncProgress, {when: () => !this.canTurn('syncProgress')});
+    disabled(path.syncHighlights, {when: () => !this.canTurn('syncHighlights')});
   });
   private readonly watchSync$ = new Subject<void>();
   private readonly starting = signal(false);

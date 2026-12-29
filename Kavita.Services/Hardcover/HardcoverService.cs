@@ -34,7 +34,7 @@ public class HardcoverService(IUnitOfWork unitOfWork, HardcoverClient client, IL
 
     public async Task UpdateSyncSettings(HardcoverSyncSettingsDto dto, CancellationToken ct = default)
     {
-        await Save(await GetSettings(ct) with { SyncRatings = dto.SyncRatings, SyncGenres = dto.SyncGenres, SyncWantToRead = dto.SyncWantToRead, SyncProgress = dto.SyncProgress }, ct);
+        await Save(await GetSettings(ct) with { SyncRatings = dto.SyncRatings, SyncGenres = dto.SyncGenres, SyncWantToRead = dto.SyncWantToRead, SyncProgress = dto.SyncProgress, SyncHighlights = dto.SyncHighlights }, ct);
     }
 
     public async Task<HardcoverKeyDto> GetKey(CancellationToken ct = default)

@@ -17,6 +17,11 @@ public interface ILibraryBookRepository
     /// </summary>
     Task<IList<ReadBookDto>> GetReadBooksAsync(int userId, CancellationToken ct = default);
 
+    /// <summary>
+    /// What the user highlighted in those of <see cref="GetBooksForUserAsync"/>, the oldest first
+    /// </summary>
+    Task<IList<HighlightDto>> GetHighlightsAsync(int userId, CancellationToken ct = default);
+
     Task<UserRatingsDto> GetRatingsAsync(int userId, int seriesId, CancellationToken ct = default);
 
     /// <summary>

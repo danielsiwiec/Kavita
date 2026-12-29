@@ -26,6 +26,10 @@ export interface HardcoverSyncSettings {
    * Only from Kavita to Hardcover
    */
   syncProgress: boolean;
+  /**
+   * Only from Kavita to Hardcover
+   */
+  syncHighlights: boolean;
 }
 
 export enum HardcoverShelfResult {
@@ -54,6 +58,14 @@ export interface HardcoverProgress {
   finishedCount: number;
 }
 
+export interface HardcoverHighlights {
+  runUtc: string;
+  result: HardcoverShelfResult;
+  addedCount: number;
+  updatedCount: number;
+  removedCount: number;
+}
+
 export interface HardcoverSync {
   settings: HardcoverSyncSettings;
   isRunning: boolean;
@@ -66,4 +78,6 @@ export interface HardcoverSync {
   genreCount: number;
   wantToRead: HardcoverWantToRead | null;
   progress: HardcoverProgress | null;
+  highlightCount: number;
+  highlights: HardcoverHighlights | null;
 }
