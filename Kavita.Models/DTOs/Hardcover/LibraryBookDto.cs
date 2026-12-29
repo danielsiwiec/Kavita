@@ -4,7 +4,7 @@ namespace Kavita.Models.DTOs.Hardcover;
 #nullable enable
 
 /// <summary>
-/// A single book in a Kavita library, with what is needed to find it on Hardcover
+/// A single book in a Kavita library, with what is needed to find it on Hardcover or Goodreads
 /// </summary>
 public sealed record LibraryBookDto
 {

@@ -284,10 +284,6 @@ public sealed class HardcoverRatingTests(ITestOutputHelper outputHelper) : Hardc
 
     private static string Link(string title) => $"https://hardcover.app/books/{GetSlug(title)}";
 
-    private Task<string> SeriesLinks(string name) => Context.SeriesMetadata.Where(m => m.Series.Name == name).Select(m => m.WebLinks).SingleAsync();
-
-    private Task<string> BookLinks(string title) => Context.Chapter.Where(c => c.TitleName == title).Select(c => c.WebLinks).SingleAsync();
-
     private Task SetSeriesLinks(string name, string links)
     {
         return Context.SeriesMetadata.Where(m => m.Series.Name == name).ExecuteUpdateAsync(s => s.SetProperty(m => m.WebLinks, links));
@@ -303,18 +299,6 @@ public sealed class HardcoverRatingTests(ITestOutputHelper outputHelper) : Hardc
         var status = await GetStatus();
         Assert.NotNull(status.LastRunUtc);
         return (status.HasFailed, status.BookCount, status.CheckedCount, status.RatedCount);
-    }
-
-    private async Task<List<(string, float)>> SeriesRatings()
-    {
-        var ratings = await Context.AppUserRating.AsNoTracking().Where(r => r.HasBeenRated).Select(r => new { r.Series.Name, r.Rating }).OrderBy(r => r.Name).ToListAsync();
-        return ratings.Select(r => (r.Name, r.Rating)).ToList();
-    }
-
-    private async Task<List<(string, float)>> BookRatings()
-    {
-        var ratings = await Context.AppUserChapterRating.AsNoTracking().Where(r => r.HasBeenRated).Select(r => new { r.Chapter.TitleName, r.Rating }).OrderBy(r => r.TitleName).ToListAsync();
-        return ratings.Select(r => (r.TitleName, r.Rating)).ToList();
     }
 
     private async Task Rate(string seriesName, float rating)

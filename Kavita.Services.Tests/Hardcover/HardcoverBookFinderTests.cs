@@ -3,6 +3,7 @@ using Flurl.Http;
 using Flurl.Http.Testing;
 using Kavita.Common;
 using Kavita.Models.DTOs.Hardcover;
+using Kavita.Services.BookSync;
 using Kavita.Services.Hardcover;
 
 namespace Kavita.Services.Tests.Hardcover;
@@ -55,7 +56,7 @@ public sealed class HardcoverBookFinderTests : IDisposable
     [InlineData("Clean Craftsmanship; Disciplines, Standards, and Ethics", "Clean Craftsmanship: Disciplines, Standards, and Ethics", false, false)]
     public void DoubtsBooksWithAnotherTitleOrWithoutGenres(string title, string foundTitle, bool hasGenres, bool isCertain)
     {
-        var found = new HardcoverBook(1, "a", foundTitle, 1, null, hasGenres ? [new HardcoverGenre("Computers", 1)] : []);
+        var found = new FoundBook(1, "a", foundTitle, 1, null, hasGenres ? [new FoundGenre("Computers", 1)] : []);
 
         Assert.Equal(isCertain, HardcoverBookFinder.IsCertain(Book(1, title, "Robert C. Martin"), found));
     }
@@ -85,7 +86,7 @@ public sealed class HardcoverBookFinderTests : IDisposable
         var found = await _finder.FindByTitle("key", Nexus);
 
         Assert.Equal((4, "slug-4", 4.12f), (found!.Id, found.Slug, found.Rating));
-        Assert.Equal([new HardcoverGenre("History", 1)], found.Genres);
+        Assert.Equal([new FoundGenre("History", 1)], found.Genres);
     }
 
     [Fact]

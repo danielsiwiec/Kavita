@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace Kavita.Services.Hardcover;
+namespace Kavita.Services.BookSync;
 
 /// <summary>
 /// A book title taken apart, so differently written titles of the same book can be recognized

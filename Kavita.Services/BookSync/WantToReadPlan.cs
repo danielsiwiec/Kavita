@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using Kavita.Models.DTOs.Hardcover;
 
-namespace Kavita.Services.Hardcover;
+namespace Kavita.Services.BookSync;
 
 /// <summary>
-/// What to change on either side, so that Want to Read is the same in Kavita and on Hardcover
+/// What to change on either side, so that Want to Read is the same in Kavita and on Hardcover or Goodreads
 /// </summary>
 /// <remarks>
-/// Kavita lists series and Hardcover books. A series belongs on the list while at least one of its books is on the shelf
+/// Kavita lists series and the other side books. A series belongs on the list while at least one of its books is on the shelf
 /// </remarks>
 internal sealed record WantToReadPlan
 {
@@ -24,10 +24,10 @@ internal sealed record WantToReadPlan
     public int MatchCount { get; private set; }
 
     /// <param name="listed">Series on Want to Read in Kavita</param>
-    /// <param name="tracked">All books on Hardcover, whatever their status</param>
+    /// <param name="tracked">All books on the other side, whatever their status</param>
     /// <param name="library"></param>
     /// <param name="shared">What both sides had after the last sync. Empty for the first one, which therefore removes nothing</param>
-    /// <param name="getBookId">The Id of a library book on Hardcover, null when it is not there</param>
+    /// <param name="getBookId">The Id of a library book on the other side, null when it is not there</param>
     public static WantToReadPlan Create(HashSet<int> listed, List<TrackedBook> tracked, IList<LibraryBookDto> library, IEnumerable<ShelvedBookDto> shared,
         Func<LibraryBookDto, int?> getBookId)
     {
@@ -76,12 +76,12 @@ internal sealed record WantToReadPlan
         if (!isKnown) SeriesToAdd.Add(book.SeriesId);
         else if (!tracked.HasDetails) BooksToRemove.Add((book, tracked));
 
-        // Also when it stays on Hardcover for its details, or it would look new there and come back
+        // Also when it stays on the other side for its details, or it would look new there and come back
         Shared.Add(book);
     }
 
     /// <summary>
-    /// Shelves the next book of a series the user put on the list in Kavita. Books the user has read or is reading on Hardcover are left alone
+    /// Shelves the next book of a series the user put on the list in Kavita. Books the user has read or is reading on the other side are left alone
     /// </summary>
     private void AddUnshelved(IEnumerable<LibraryBookDto> untracked, List<TrackedBook> tracked, Func<LibraryBookDto, int?> getBookId)
     {

@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Kavita.Common;
 using Kavita.Models.DTOs.Hardcover;
+using Kavita.Services.BookSync;
 
 namespace Kavita.Services.Hardcover;
 
@@ -172,23 +173,6 @@ public sealed class HardcoverShelf(HardcoverClient client)
 /// <param name="UserId">On Hardcover</param>
 /// <param name="Books">With any status, also those already read</param>
 public sealed record TrackedBooks(int UserId, List<TrackedBook> Books);
-
-public sealed record TrackedBook
-{
-    public const int WantToRead = 1;
-    public const int CurrentlyReading = 2;
-    public const int Read = 3;
-
-    public required int Id { get; init; }
-    public required int BookId { get; init; }
-    public required int Status { get; init; }
-    public required string Title { get; init; }
-    public required List<string> Authors { get; init; }
-    /// <summary>
-    /// Removing it would lose something the user added on Hardcover, like a rating or notes
-    /// </summary>
-    public required bool HasDetails { get; init; }
-}
 
 /// <summary>
 /// One book on the shelf, with how far the user is in it

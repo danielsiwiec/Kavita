@@ -8,6 +8,8 @@ using Kavita.API.Database;
 using Kavita.API.Repositories;
 using Kavita.API.Services;
 using Kavita.Models.DTOs.Hardcover;
+using Kavita.Services.BookSync;
+using Kavita.Services.Goodreads;
 using Microsoft.Extensions.Logging;
 
 namespace Kavita.Services.Hardcover;
@@ -17,13 +19,14 @@ public class HardcoverSyncService(
     IHardcoverService hardcoverService,
     ILibraryBookRepository libraryBookRepository,
     HardcoverBookFinder bookFinder,
-    HardcoverRatingWriter ratingWriter,
-    HardcoverGenreWriter genreWriter,
+    RatingWriter ratingWriter,
+    GenreWriter genreWriter,
     HardcoverWantToReadSync wantToReadSync,
     HardcoverProgressSync progressSync,
     HardcoverHighlightSync highlightSync,
     IAutoSmartFilterService autoSmartFilterService,
     HardcoverStateFile stateFile,
+    GoodreadsStateFile goodreadsStateFile,
     ILogger<HardcoverSyncService> logger)
     : IHardcoverSyncService
 {
@@ -34,7 +37,7 @@ public class HardcoverSyncService(
     {
         var state = await stateFile.Load(ct);
         var settings = await hardcoverService.GetSettings(ct);
-        var found = state.Lookups.Values.Select(l => l.Book).OfType<HardcoverBook>().ToList();
+        var found = state.Lookups.Values.Select(l => l.Book).OfType<FoundBook>().ToList();
 
         return new HardcoverSyncDto
         {
@@ -57,7 +60,7 @@ public class HardcoverSyncService(
     [AutomaticRetry(Attempts = 0)]
     public async Task Sync(CancellationToken ct = default)
     {
-        if (!await RunLock.WaitAsync(TimeSpan.Zero, ct)) return;
+        if (!await StartRun(ct)) return;
 
         try
         {
@@ -71,14 +74,14 @@ public class HardcoverSyncService(
         }
         finally
         {
-            RunLock.Release();
+            EndRun();
         }
     }
 
     [AutomaticRetry(Attempts = 0)]
     public async Task SyncReading(CancellationToken ct = default)
     {
-        if (!await RunLock.WaitAsync(TimeSpan.Zero, ct)) return;
+        if (!await StartRun(ct)) return;
 
         HardcoverSettingsDto settings;
         try
@@ -88,11 +91,33 @@ public class HardcoverSyncService(
         }
         finally
         {
-            RunLock.Release();
+            EndRun();
         }
 
         // Turning something on or off meanwhile started a run, but that ended right away
         if (settings != await hardcoverService.GetSettings(ct)) await Sync(ct);
+    }
+
+    private static async Task<bool> StartRun(CancellationToken ct)
+    {
+        if (!await RunLock.WaitAsync(TimeSpan.Zero, ct)) return false;
+
+        try
+        {
+            await SyncLock.Instance.WaitAsync(ct);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            RunLock.Release();
+            throw;
+        }
+    }
+
+    private static void EndRun()
+    {
+        SyncLock.Instance.Release();
+        RunLock.Release();
     }
 
     private async Task SyncReading(HardcoverSettingsDto settings, CancellationToken ct)
@@ -139,12 +164,19 @@ public class HardcoverSyncService(
 
     private async Task Write(HardcoverSettingsDto settings, int userId, IList<LibraryBookDto> books, HardcoverSyncState state, CancellationToken ct)
     {
+        var goodreadsState = await goodreadsStateFile.Load(ct);
+        if (state.TakeOver(goodreadsState, settings.SyncRatings, settings.SyncGenres))
+        {
+            await stateFile.Save(state, ct);
+            await goodreadsStateFile.Save(goodreadsState, ct);
+        }
+
         var hadReplacedGenres = state.HasReplacedGenres;
-        var genrePicker = settings.SyncGenres ? new GenrePicker(state.Lookups.Values.Select(l => l.Book).OfType<HardcoverBook>()) : null;
+        var genrePicker = settings.SyncGenres ? new GenrePicker(state.Lookups.Values.Select(l => l.Book).OfType<FoundBook>()) : null;
         foreach (var series in books.GroupBy(b => b.SeriesId).Select(s => s.ToList()))
         {
-            if (settings.SyncRatings) await ratingWriter.Write(userId, series, state, ct);
-            if (settings.SyncGenres || hadReplacedGenres) await genreWriter.Write(series[0].SeriesId, genrePicker, state, ct);
+            if (settings.SyncRatings && await ratingWriter.Write(userId, series, state, ct)) await stateFile.Save(state, ct);
+            if (settings.SyncGenres || hadReplacedGenres) await genreWriter.Write(series[0].SeriesId, genrePicker, state, () => stateFile.Save(state, ct), ct);
         }
 
         if (settings.SyncGenres || hadReplacedGenres)
@@ -187,9 +219,9 @@ public class HardcoverSyncService(
     }
 
     /// <returns>Found books which may be the wrong ones, by Chapter Id</returns>
-    private async Task<Dictionary<int, HardcoverBook>> LookUpByNumber(string apiKey, List<LibraryBookDto> books, HardcoverSyncState state, CancellationToken ct)
+    private async Task<Dictionary<int, FoundBook>> LookUpByNumber(string apiKey, List<LibraryBookDto> books, HardcoverSyncState state, CancellationToken ct)
     {
-        var uncertain = new Dictionary<int, HardcoverBook>();
+        var uncertain = new Dictionary<int, FoundBook>();
         foreach (var batch in books.Chunk(HardcoverBookFinder.BatchSize))
         {
             var found = await bookFinder.FindByNumber(apiKey, batch, state.GetKnownId, ct);
@@ -205,7 +237,7 @@ public class HardcoverSyncService(
         return uncertain;
     }
 
-    private async Task LookUpByTitle(string apiKey, List<LibraryBookDto> books, Dictionary<int, HardcoverBook> uncertain, HardcoverSyncState state, CancellationToken ct)
+    private async Task LookUpByTitle(string apiKey, List<LibraryBookDto> books, Dictionary<int, FoundBook> uncertain, HardcoverSyncState state, CancellationToken ct)
     {
         var failures = 0;
         foreach (var book in books)

@@ -448,28 +448,6 @@ public sealed class HardcoverWantToReadTests(ITestOutputHelper outputHelper) : H
         return (status.Result, status.ShelfCount, status.MatchCount, status.AddedToKavita, status.RemovedFromKavita, status.AddedToHardcover, status.RemovedFromHardcover);
     }
 
-    private Task<List<string>> ListInKavita()
-    {
-        return Context.AppUser.Where(u => u.Id == UserId).SelectMany(u => u.WantToRead).Select(w => w.Series.Name).OrderBy(n => n).ToListAsync();
-    }
-
-    private async Task AddInKavita(string seriesName)
-    {
-        Context.ChangeTracker.Clear();
-        var seriesId = await SeriesId(seriesName);
-        var user = await Context.AppUser.Include(u => u.WantToRead).SingleAsync(u => u.Id == UserId);
-        user.WantToRead.Add(new AppUserWantToRead { SeriesId = seriesId });
-        await Context.SaveChangesAsync();
-    }
-
-    private async Task RemoveInKavita(params string[] seriesNames)
-    {
-        Context.ChangeTracker.Clear();
-        var user = await Context.AppUser.Include(u => u.WantToRead).ThenInclude(w => w.Series).SingleAsync(u => u.Id == UserId);
-        user.WantToRead = user.WantToRead.Where(w => !seriesNames.Contains(w.Series.Name)).ToList();
-        await Context.SaveChangesAsync();
-    }
-
     private async Task Finish(string title)
     {
         Context.ChangeTracker.Clear();

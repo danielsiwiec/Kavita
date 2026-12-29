@@ -3,12 +3,12 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 
-namespace Kavita.Services.Hardcover;
+namespace Kavita.Services.BookSync;
 
 /// <summary>
 /// Reads answers in which any value may be missing or null
 /// </summary>
-internal static class HardcoverJson
+internal static class LooseJson
 {
     public static bool TryGet(this JsonElement element, string name, out JsonElement value)
     {

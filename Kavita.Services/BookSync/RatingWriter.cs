@@ -6,31 +6,31 @@ using System.Threading.Tasks;
 using Kavita.API.Repositories;
 using Kavita.Models.DTOs.Hardcover;
 
-namespace Kavita.Services.Hardcover;
+namespace Kavita.Services.BookSync;
 
 /// <summary>
-/// Gives library books their average rating on Hardcover, and links to their page there
+/// Gives library books their average rating on Hardcover or Goodreads, and links to their page there
 /// </summary>
-public sealed class HardcoverRatingWriter(ILibraryBookRepository libraryBookRepository, HardcoverStateFile stateFile)
+public sealed class RatingWriter(ILibraryBookRepository libraryBookRepository)
 {
     /// <param name="userId">Whose ratings to write</param>
     /// <param name="series">All books of a series</param>
     /// <param name="state"></param>
     /// <param name="ct"></param>
-    public async Task Write(int userId, List<LibraryBookDto> series, HardcoverSyncState state, CancellationToken ct)
+    /// <returns>Whether the state has changed</returns>
+    public async Task<bool> Write(int userId, List<LibraryBookDto> series, BookSyncState state, CancellationToken ct)
     {
-        if (!series.Exists(b => state.GetBook(b.ChapterId) != null)) return;
+        if (!series.Exists(b => state.GetBook(b.ChapterId) != null)) return false;
 
         var hasWritten = await WriteRatings(userId, series, state, ct);
-        hasWritten |= await WriteLinks(series, state, ct);
-        if (hasWritten) await stateFile.Save(state, ct);
+        return await WriteLinks(series, state, ct) || hasWritten;
     }
 
     /// <summary>
     /// Every book gets its own rating, and the series gets the average of them
     /// </summary>
     /// <returns>Whether the state has changed</returns>
-    private async Task<bool> WriteRatings(int userId, List<LibraryBookDto> series, HardcoverSyncState state, CancellationToken ct)
+    private async Task<bool> WriteRatings(int userId, List<LibraryBookDto> series, BookSyncState state, CancellationToken ct)
     {
         var seriesId = series[0].SeriesId;
         var found = series
@@ -62,14 +62,14 @@ public sealed class HardcoverRatingWriter(ILibraryBookRepository libraryBookRepo
     /// <summary>
     /// Kavita shows web links next to the rating. A scan resets those of a book to what the file has, so every run checks them
     /// </summary>
-    private async Task<bool> WriteLinks(List<LibraryBookDto> series, HardcoverSyncState state, CancellationToken ct)
+    private async Task<bool> WriteLinks(List<LibraryBookDto> series, BookSyncState state, CancellationToken ct)
     {
         var seriesId = series[0].SeriesId;
         var current = await libraryBookRepository.GetWebLinksAsync(seriesId, ct);
 
         foreach (var (chapterId, webLinks) in current.Chapters)
         {
-            var link = GetLink(chapterId, state);
+            var link = state.GetLink(chapterId);
             if (link == null || link == BookLink.Find(webLinks)) continue;
 
             await libraryBookRepository.SetChapterWebLinksAsync(chapterId, BookLink.Set(webLinks, link), ct);
@@ -77,14 +77,14 @@ public sealed class HardcoverRatingWriter(ILibraryBookRepository libraryBookRepo
 
         // In a series of several books, each has the link on its own page. Copies of a book have the same title
         var isOneBook = series.DistinctBy(b => b.Title).Count() == 1;
-        var seriesLink = isOneBook ? series.Select(b => GetLink(b.ChapterId, state)).FirstOrDefault(l => l != null) : null;
+        var seriesLink = isOneBook ? series.Select(b => state.GetLink(b.ChapterId)).FirstOrDefault(l => l != null) : null;
         return await WriteSeriesLink(seriesId, current.Series, seriesLink, state, ct);
     }
 
     /// <summary>
     /// Scans leave the links of a series alone, so a missing or different one was changed by the user
     /// </summary>
-    private async Task<bool> WriteSeriesLink(int seriesId, string webLinks, string? link, HardcoverSyncState state, CancellationToken ct)
+    private async Task<bool> WriteSeriesLink(int seriesId, string webLinks, string? link, BookSyncState state, CancellationToken ct)
     {
         var currentLink = BookLink.Find(webLinks);
         if (currentLink == link || currentLink != state.SeriesLinks.GetValueOrDefault(seriesId)) return false;
@@ -93,11 +93,6 @@ public sealed class HardcoverRatingWriter(ILibraryBookRepository libraryBookRepo
         if (link == null) state.SeriesLinks.Remove(seriesId);
         else state.SeriesLinks[seriesId] = link;
         return true;
-    }
-
-    private static string? GetLink(int chapterId, HardcoverSyncState state)
-    {
-        return state.GetBook(chapterId) is { } book ? BookLink.HardcoverUrl + book.Slug : null;
     }
 
     /// <summary>

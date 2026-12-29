@@ -4,6 +4,7 @@ using Kavita.API.Database;
 using Kavita.Database;
 using Kavita.Database.Tests;
 using Kavita.Models.DTOs.Hardcover;
+using Kavita.Services.BookSync;
 using Kavita.Services.Hardcover;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -169,7 +170,7 @@ public sealed class HardcoverServiceTests(ITestOutputHelper outputHelper) : Abst
     private HardcoverService CreateService()
     {
         _context.ChangeTracker.Clear();
-        return new HardcoverService(_unitOfWork, new HardcoverClient(), Substitute.For<ILogger<HardcoverService>>());
+        return new HardcoverService(new BookSyncSettings(_unitOfWork), new HardcoverClient(), Substitute.For<ILogger<HardcoverService>>());
     }
 
     private async Task Setup()

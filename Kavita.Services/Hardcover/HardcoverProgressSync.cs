@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Kavita.API.Repositories;
 using Kavita.API.Services.Reading;
 using Kavita.Models.DTOs.Hardcover;
+using Kavita.Services.BookSync;
 using Microsoft.Extensions.Logging;
 
 namespace Kavita.Services.Hardcover;
@@ -14,17 +15,11 @@ namespace Kavita.Services.Hardcover;
 /// Tells Hardcover which books the user is reading, how far they are, and which they finished. Never changes anything in Kavita
 /// </summary>
 public sealed class HardcoverProgressSync(
-    ILibraryBookRepository repository,
-    IBookProgressService bookProgressService,
+    ReadingProgressReader progressReader,
     HardcoverShelf shelf,
     HardcoverStateFile stateFile,
     ILogger<HardcoverProgressSync> logger)
 {
-    /// <summary>
-    /// Having a look at a book does not mean reading it
-    /// </summary>
-    private const float MinPercentage = 1;
-    private const float Finished = 100;
     private const int MaxFailures = 3;
 
     private enum Change { None, Started, Updated, Finished }
@@ -32,13 +27,7 @@ public sealed class HardcoverProgressSync(
     /// <returns>Books with another progress than Hardcover was told</returns>
     public async Task<List<ReadingProgress>> GetChanges(int userId, HardcoverSyncState state, CancellationToken ct)
     {
-        var percentages = (await bookProgressService.GetInProgress(userId, ct))
-            .DistinctBy(p => p.ChapterId)
-            .ToDictionary(p => p.ChapterId, p => p.Percentage);
-
-        return (await repository.GetReadBooksAsync(userId, ct))
-            .Select(b => ToProgress(b, percentages.TryGetValue(b.ChapterId, out var percentage) ? percentage : b.PagesRead / (float) b.Pages))
-            .Where(b => b.Percentage >= MinPercentage)
+        return (await progressReader.Read(userId, ct))
             .Where(b => !state.SentProgress.TryGetValue(b.ChapterId, out var sent) || !sent.Equals(b.Percentage))
             .ToList();
     }
@@ -83,7 +72,7 @@ public sealed class HardcoverProgressSync(
             return new HardcoverProgressDto { RunUtc = DateTime.UtcNow, Result = HardcoverShelfResult.EmptyLibrary };
         }
 
-        return await Send(apiKey, changes, FindEntries(tracked.Books, library, state), state, ct);
+        return await Send(apiKey, changes, TrackedBook.FindInLibrary(tracked.Books, library, id => state.GetBook(id)?.Id), state, ct);
     }
 
     private async Task<HardcoverProgressDto> Send(string apiKey, List<ReadingProgress> changes, ILookup<int, TrackedBook> entries, HardcoverSyncState state,
@@ -183,44 +172,5 @@ public sealed class HardcoverProgressSync(
         return true;
     }
 
-    /// <returns>Entries on the shelf by Chapter Id</returns>
-    private static ILookup<int, TrackedBook> FindEntries(List<TrackedBook> tracked, IList<LibraryBookDto> library, HardcoverSyncState state)
-    {
-        var byId = library.Where(b => state.GetBook(b.ChapterId) != null).ToLookup(b => state.GetBook(b.ChapterId)!.Id, b => b.ChapterId);
-        var matcher = new BookMatcher(library);
-
-        return tracked
-            .SelectMany(entry =>
-            {
-                if (byId.Contains(entry.BookId)) return byId[entry.BookId].Select(chapterId => (chapterId, entry));
-
-                var match = matcher.Match(entry.Title, entry.Authors);
-                return match != null ? [(match.ChapterId, entry)] : Enumerable.Empty<(int, TrackedBook)>();
-            })
-            .ToLookup(e => e.Item1, e => e.Item2);
-    }
-
     private static int GetStatus(ReadingProgress progress) => progress.IsFinished ? TrackedBook.Read : TrackedBook.CurrentlyReading;
-
-    private static ReadingProgress ToProgress(ReadBookDto book, float share)
-    {
-        if (book.PagesRead < book.Pages)
-        {
-            return new ReadingProgress(book.ChapterId, Math.Min(MathF.Round(share * Finished, 1), Finished - 0.1f), DateOnly.FromDateTime(book.Started), null);
-        }
-
-        // Without a day it was finished, the first one is when it was marked as read
-        return book.Finished is { } finished
-            ? new ReadingProgress(book.ChapterId, Finished, DateOnly.FromDateTime(book.Started), DateOnly.FromDateTime(finished))
-            : new ReadingProgress(book.ChapterId, Finished, null, null);
-    }
-}
-
-/// <param name="ChapterId"></param>
-/// <param name="Percentage">From 0 to 100, which only a finished book has</param>
-/// <param name="StartedOn"></param>
-/// <param name="FinishedOn">Null when the book is not finished, or was only marked as read</param>
-public sealed record ReadingProgress(int ChapterId, float Percentage, DateOnly? StartedOn, DateOnly? FinishedOn)
-{
-    public bool IsFinished => Percentage >= 100;
 }

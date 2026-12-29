@@ -65,6 +65,7 @@ import {
   ManageScrobbleProvidersComponent
 } from "../../../user-settings/manage-scrobble-providers/manage-scrobble-providers.component";
 import {AccountSettingsComponent} from "../../../user-settings/account-settings/account-settings.component";
+import {ManageGoodreadsComponent} from "../../../admin/manage-goodreads/manage-goodreads.component";
 import {ManageHardcoverComponent} from "../../../admin/manage-hardcover/manage-hardcover.component";
 import {ManageKoboComponent} from "../../../user-settings/manage-kobo/manage-kobo.component";
 import {
@@ -114,6 +115,7 @@ import {
     ManageKavitaplusActivityComponent,
     ManageScrobbleProvidersComponent,
     ManageHardcoverComponent,
+    ManageGoodreadsComponent,
     ManageKoboComponent,
     ManageKoboSyncPointsComponent
   ],

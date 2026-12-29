@@ -5,7 +5,7 @@ using Kavita.API.Services;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 
-namespace Kavita.Services.Tests.Hardcover;
+namespace Kavita.Services.Tests.BookSync;
 
 public sealed class GoodreadsIdentifierTests : IDisposable
 {

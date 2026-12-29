@@ -7,29 +7,30 @@ using Kavita.API.Repositories;
 using Kavita.Common.Extensions;
 using Kavita.Models.DTOs.Hardcover;
 
-namespace Kavita.Services.Hardcover;
+namespace Kavita.Services.BookSync;
 
 /// <summary>
-/// Replaces the genres of library books with those on Hardcover, and puts the original ones back
+/// Replaces the genres of library books with those on Hardcover or Goodreads, and puts the original ones back
 /// </summary>
-public sealed class HardcoverGenreWriter(ILibraryBookRepository libraryBookRepository, HardcoverStateFile stateFile)
+public sealed class GenreWriter(ILibraryBookRepository libraryBookRepository)
 {
     /// <param name="seriesId"></param>
     /// <param name="picker">Without one, everything gets its original genres back</param>
     /// <param name="state"></param>
+    /// <param name="saveState">Happens before the genres are written, so that the original ones are never lost</param>
     /// <param name="ct"></param>
-    public async Task Write(int seriesId, GenrePicker? picker, HardcoverSyncState state, CancellationToken ct)
+    public async Task Write(int seriesId, GenrePicker? picker, BookSyncState state, Func<Task> saveState, CancellationToken ct)
     {
         var current = await libraryBookRepository.GetGenresAsync(seriesId, ct);
 
         foreach (var (chapterId, genres) in current.Chapters)
         {
-            await Replace(state.ChapterGenres, chapterId, genres, Pick([chapterId]), state,
-                (titles, isLocked) => libraryBookRepository.SetChapterGenresAsync(chapterId, titles, isLocked, ct), ct);
+            await Replace(state.ChapterGenres, chapterId, genres, Pick([chapterId]), saveState,
+                (titles, isLocked) => libraryBookRepository.SetChapterGenresAsync(chapterId, titles, isLocked, ct));
         }
 
-        await Replace(state.SeriesGenres, seriesId, current.Series, Pick(current.Chapters.Keys), state,
-            (titles, isLocked) => libraryBookRepository.SetSeriesGenresAsync(seriesId, titles, isLocked, ct), ct);
+        await Replace(state.SeriesGenres, seriesId, current.Series, Pick(current.Chapters.Keys), saveState,
+            (titles, isLocked) => libraryBookRepository.SetSeriesGenresAsync(seriesId, titles, isLocked, ct));
         return;
 
         List<string> Pick(IEnumerable<int> chapterIds) => picker?.Pick(chapterIds.Select(id => state.GetBook(id)?.Genres ?? [])) ?? [];
@@ -38,15 +39,15 @@ public sealed class HardcoverGenreWriter(ILibraryBookRepository libraryBookRepos
     /// <summary>
     /// The new genres are locked, or the next scan would replace them. Those the user locked stay
     /// </summary>
-    private async Task Replace(Dictionary<int, ReplacedGenres> replaced, int id, GenresDto current, List<string> genres, HardcoverSyncState state,
-        Func<IList<string>, bool, Task> write, CancellationToken ct)
+    private async Task Replace(Dictionary<int, ReplacedGenres> replaced, int id, GenresDto current, List<string> genres, Func<Task> saveState,
+        Func<IList<string>, bool, Task> write)
     {
         var earlier = replaced.GetValueOrDefault(id);
         var isUnchanged = earlier != null && IsSame(earlier.Written, current.Titles);
 
         if (!isUnchanged && (current.IsLocked || genres.Count == 0))
         {
-            if (replaced.Remove(id)) await stateFile.Save(state, ct);
+            if (replaced.Remove(id)) await saveState();
             return;
         }
 
@@ -55,15 +56,14 @@ public sealed class HardcoverGenreWriter(ILibraryBookRepository libraryBookRepos
         {
             await write(original, false);
             replaced.Remove(id);
-            await stateFile.Save(state, ct);
+            await saveState();
             return;
         }
 
         if (current.IsLocked && IsSame(genres, current.Titles)) return;
 
-        // Before the genres are written, so that the original ones are never lost
         replaced[id] = new ReplacedGenres(original, genres);
-        await stateFile.Save(state, ct);
+        await saveState();
         await write(genres, true);
     }
 

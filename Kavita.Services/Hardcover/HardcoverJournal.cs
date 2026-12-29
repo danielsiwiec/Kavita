@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Kavita.Common;
+using Kavita.Services.BookSync;
 
 namespace Kavita.Services.Hardcover;
 

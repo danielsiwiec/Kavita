@@ -11,6 +11,7 @@ using Kavita.API.Services;
 using Kavita.API.Services.Reading;
 using Kavita.Models.DTOs.Hardcover;
 using Kavita.Models.DTOs.Progress;
+using Kavita.Services.BookSync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 

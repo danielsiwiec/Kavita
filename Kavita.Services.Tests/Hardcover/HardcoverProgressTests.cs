@@ -24,9 +24,6 @@ public sealed class HardcoverProgressTests(ITestOutputHelper outputHelper) : Har
 
     private static readonly string[] Catalog = ["Vicious", "The Institute", "Nexus", "Leviathan Wakes", "Caliban's War"];
     private const string Author = "The Author";
-    private static readonly DateTime Started = new(2026, 11, 3, 21, 0, 0);
-    private static readonly DateTime Finished = new(2026, 11, 20, 23, 30, 0);
-
     /// <summary>
     /// The shelf on Hardcover. It answers and changes like the real one
     /// </summary>
@@ -506,56 +503,5 @@ public sealed class HardcoverProgressTests(ITestOutputHelper outputHelper) : Har
     {
         var status = (await GetStatus()).Progress!;
         return (status.Result, status.StartedCount, status.UpdatedCount, status.FinishedCount);
-    }
-
-    private Task<List<string>> ListInKavita()
-    {
-        return Context.AppUser.Where(u => u.Id == UserId).SelectMany(u => u.WantToRead).Select(w => w.Series.Name).OrderBy(n => n).ToListAsync();
-    }
-
-    private Task<Kavita.Models.Entities.Chapter> Chapter(string title)
-    {
-        return Context.Chapter.AsNoTracking().Include(c => c.Volume).ThenInclude(v => v.Series).SingleAsync(c => c.TitleName == title);
-    }
-
-    private async Task ReadInKavita(string title, int page)
-    {
-        Context.ChangeTracker.Clear();
-        var chapter = await Chapter(title);
-        var updated = await Context.AppUserProgresses.Where(p => p.ChapterId == chapter.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.PagesRead, page));
-        if (updated > 0) return;
-
-        Context.AppUserProgresses.Add(new AppUserProgress
-        {
-            AppUserId = UserId, ChapterId = chapter.Id, VolumeId = chapter.VolumeId, SeriesId = chapter.Volume.SeriesId,
-            LibraryId = chapter.Volume.Series.LibraryId, PagesRead = page
-        });
-        await Context.SaveChangesAsync();
-        await Context.AppUserProgresses.Where(p => p.ChapterId == chapter.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Created, Started));
-    }
-
-    private async Task FinishInKavita(string title)
-    {
-        await ReadInKavita(title, 10);
-        await AddSession(title, 10);
-    }
-
-    private async Task AddSession(string title, int page, bool isGenerated = false)
-    {
-        Context.ChangeTracker.Clear();
-        var chapter = await Chapter(title);
-        Context.AppUserReadingSession.Add(new AppUserReadingSession
-        {
-            AppUserId = UserId, StartTime = Finished.AddHours(-1), EndTime = Finished, IsActive = false, IsGenerated = isGenerated,
-            ActivityData =
-            [
-                new AppUserReadingSessionActivityData
-                {
-                    ChapterId = chapter.Id, VolumeId = chapter.VolumeId, SeriesId = chapter.Volume.SeriesId, LibraryId = chapter.Volume.Series.LibraryId,
-                    EndPage = page, StartTime = Finished.AddHours(-1), EndTime = Finished
-                }
-            ]
-        });
-        await Context.SaveChangesAsync();
     }
 }

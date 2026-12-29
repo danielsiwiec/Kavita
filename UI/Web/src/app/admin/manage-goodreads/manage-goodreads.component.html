@@ -1,0 +1,202 @@
+<ng-container *transloco="let t; prefix: 'manage-goodreads'">
+  @if (profile(); as profile) {
+    <p>{{t('description')}}</p>
+
+    @if (sync(); as sync) {
+      @let params = {date: (sync.lastRunUtc | utcToLocalTime), checked: sync.checkedCount, total: sync.bookCount, found: sync.foundCount, rated: sync.ratedCount, genres: sync.genreCount};
+      <div class="row g-0 mt-2">
+        <app-setting-switch [title]="t('ratings-label')" [subtitle]="t('ratings-tooltip')" [control]="syncForm.syncRatings">
+          <ng-template>
+            <div class="form-check form-switch float-end">
+              <input type="checkbox" role="switch" class="form-check-input" [formField]="syncForm.syncRatings" (change)="saveSyncSettings()">
+            </div>
+          </ng-template>
+        </app-setting-switch>
+        @if (sync.settings.syncRatings && sync.lastRunUtc) {
+          <div class="mt-1">{{t('ratings-status', params)}}</div>
+        }
+      </div>
+
+      <div class="row g-0 mt-4">
+        <app-setting-switch [title]="t('genres-label')" [subtitle]="t('genres-tooltip')" [control]="syncForm.syncGenres">
+          <ng-template>
+            <div class="form-check form-switch float-end">
+              <input type="checkbox" role="switch" class="form-check-input" [formField]="syncForm.syncGenres" (change)="saveSyncSettings()">
+            </div>
+          </ng-template>
+        </app-setting-switch>
+        @if (sync.settings.syncGenres && sync.lastRunUtc) {
+          <div class="mt-1">{{t('genres-status', params)}}</div>
+        } @else if (!sync.settings.syncGenres && running() && sync.genreCount > 0) {
+          <div class="mt-1" role="status">{{t('genres-restoring')}}</div>
+        }
+      </div>
+    }
+
+    <div class="row g-0 mt-4">
+      <app-setting-item [title]="t('profile-label')" labelId="goodreads-profile" [(isEditMode)]="isEditing">
+        <ng-template #view>
+          @if (profile.userId) {
+            <a [href]="ProfileUrl + profile.userId" target="_blank" rel="noopener noreferrer">{{profile.userId}}</a>
+          } @else {
+            {{null | defaultValue}}
+          }
+        </ng-template>
+        <ng-template #edit>
+          <div class="input-group">
+            <input id="goodreads-profile" class="form-control" type="text" autocomplete="off" [formField]="formGroup.profile" (keydown.enter)="save()">
+            <button type="button" class="btn btn-primary" [disabled]="!canSave()" (click)="save()">{{t('save')}}</button>
+          </div>
+        </ng-template>
+      </app-setting-item>
+
+      <div class="text-muted mt-2">{{t('profile-tooltip')}}</div>
+
+      <div class="mt-2" role="status">
+        @if (busy()) {
+          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>{{t('checking')}}
+        } @else {
+          @switch (profile.status) {
+            @case (GoodreadsProfileStatus.Accepted) {
+              <span class="text-success">{{t('status-accepted')}}</span>
+            }
+            @case (GoodreadsProfileStatus.Invalid) {
+              <span class="text-danger">{{t('status-invalid')}}</span>
+            }
+            @case (GoodreadsProfileStatus.NotPublic) {
+              <span class="text-danger">{{t('status-not-public')}}</span>
+            }
+            @case (GoodreadsProfileStatus.Unreachable) {
+              <span class="text-warning">{{t('status-unreachable')}}</span>
+            }
+          }
+          @if (notSaved()) {
+            {{t('not-saved')}}
+          }
+        }
+      </div>
+
+      @if (profile.userId) {
+        <div class="mt-2">
+          <button type="button" class="btn btn-danger" [disabled]="busy()" (click)="remove()">{{t('remove-profile')}}</button>
+        </div>
+      }
+    </div>
+
+    @if (sync(); as sync) {
+      @let params = {date: (sync.lastRunUtc | utcToLocalTime), checked: sync.checkedCount, total: sync.bookCount, found: sync.foundCount};
+      <div class="row g-0 mt-4">
+        <app-setting-switch [title]="t('want-to-read-label')" [subtitle]="t('want-to-read-tooltip')" [control]="syncForm.syncWantToRead">
+          <ng-template>
+            <div class="form-check form-switch float-end">
+              <input type="checkbox" role="switch" class="form-check-input" [formField]="syncForm.syncWantToRead" (change)="saveSyncSettings()">
+            </div>
+          </ng-template>
+        </app-setting-switch>
+        @if (hasShelves() && sync.settings.syncWantToRead && sync.shelves; as shelves) {
+          @if (shelves.result === GoodreadsShelvesResult.Success || shelves.result === GoodreadsShelvesResult.Incomplete) {
+            <div class="mt-1" role="status">
+              {{t('want-to-read-status', {shelf: shelves.shelfCount, matched: shelves.matchCount})}}
+              {{t('want-to-read-changes', shelves)}}
+            </div>
+          }
+        }
+      </div>
+
+      <div class="row g-0 mt-4">
+        <app-setting-switch [title]="t('progress-label')" [subtitle]="t('progress-tooltip')" [control]="syncForm.syncProgress">
+          <ng-template>
+            <div class="form-check form-switch float-end">
+              <input type="checkbox" role="switch" class="form-check-input" [formField]="syncForm.syncProgress" (change)="saveSyncSettings()">
+            </div>
+          </ng-template>
+        </app-setting-switch>
+      </div>
+
+      @if (hasShelves() && sync.shelves; as shelves) {
+        <div class="mt-4">
+          <h6 id="goodreads-changes">{{t('changes-label')}}</h6>
+          <div class="text-muted">{{t('changes-tooltip')}}</div>
+
+          <div class="mt-2" role="status">
+            @switch (shelves.result) {
+              @case (GoodreadsShelvesResult.Incomplete) {
+                <span class="text-warning">{{t('shelves-incomplete')}}</span>
+              }
+              @case (GoodreadsShelvesResult.Empty) {
+                <span class="text-warning">{{t('shelves-empty')}}</span>
+              }
+              @case (GoodreadsShelvesResult.Failed) {
+                <span class="text-danger">{{t('shelves-failed')}}</span>
+              }
+            }
+          </div>
+
+          @if (changes(); as changes) {
+            @if (changes.changes.length > 0) {
+              <ul class="list-group mt-2" aria-labelledby="goodreads-changes">
+                @for (change of changes.changes; track change.bookId + '-' + change.kind) {
+                  <li class="list-group-item d-flex align-items-center">
+                    <div class="flex-grow-1 me-2">
+                      <a [href]="change.url" target="_blank" rel="noopener noreferrer">{{change.title}}</a>
+                      @if (change.author) {
+                        <span class="text-muted ms-1 d-inline-block">{{change.author}}</span>
+                      }
+                      <div>
+                        {{t(getChangeKey(change))}}
+                        @if (change.finishedOn) {
+                          <span class="text-muted ms-1">{{t('finished-on', {date: (change.finishedOn | date: 'mediumDate')})}}</span>
+                        }
+                      </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-secondary flex-shrink-0" [attr.aria-label]="t('ignore-title', {title: change.title})" (click)="ignore(change)">{{t('ignore')}}</button>
+                  </li>
+                }
+              </ul>
+
+              @if (importCount() > 0) {
+                <div class="mt-3">
+                  <button type="button" class="btn btn-secondary me-2" (click)="downloadImportFile()">{{t('download-import-file')}}</button>
+                  <a [href]="ImportUrl" target="_blank" rel="noopener noreferrer">{{t('open-import-page')}}</a>
+                  <div class="text-muted mt-1">{{t('import-tooltip', {count: importCount(), total: changes.changes.length})}}</div>
+                </div>
+              }
+            } @else {
+              <div class="mt-2">{{t('no-changes')}}</div>
+            }
+
+            @if (changes.ignoredCount > 0) {
+              <div class="mt-2">
+                {{t('ignored', {count: changes.ignoredCount})}}
+                <button type="button" class="btn btn-link p-0 align-baseline" (click)="stopIgnoring()">{{t('stop-ignoring')}}</button>
+              </div>
+            }
+          }
+        </div>
+      }
+
+      <div class="mt-4">
+        <button type="button" class="btn btn-primary" [disabled]="!canSync()" (click)="syncNow()">
+          @if (running()) {
+            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+          }
+          {{running() ? t('syncing') : t('sync-now')}}
+        </button>
+        <div class="mt-2" role="status">
+          @if (isOn()) {
+            @if (sync.isRunning) {
+              {{t('running', params)}}
+            } @else if (sync.hasFailed) {
+              <span class="text-warning">{{t('failed', params)}}</span>
+            } @else if (sync.lastRunUtc) {
+              {{t('synced', params)}}
+            }
+          }
+        </div>
+        <div class="text-muted mt-1">{{t('schedule')}}</div>
+      </div>
+    }
+  } @else {
+    <app-loading [loading]="true" />
+  }
+</ng-container>

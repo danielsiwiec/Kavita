@@ -17,6 +17,7 @@ using Kavita.Models;
 using Kavita.Models.Constants;
 using Kavita.Models.DTOs.Dashboard;
 using Kavita.Models.DTOs.KavitaPlus.Scrobble;
+using Kavita.Models.DTOs.Goodreads;
 using Kavita.Models.DTOs.Hardcover;
 using Kavita.Models.DTOs.Kobo;
 using Kavita.Models.DTOs.Settings;
@@ -224,6 +225,8 @@ public static class Seed
                 new() {Key = ServerSettingKey.HardcoverSettings, Value = JsonSerializer.Serialize(new HardcoverSettingsDto())},
                 new() {Key = ServerSettingKey.AutoSmartFilterSettings, Value = JsonSerializer.Serialize(new AutoSmartFilterSettingsDto())},
                 new() {Key = ServerSettingKey.HardcoverSharedShelf, Value = JsonSerializer.Serialize(new HardcoverSharedShelfDto())},
+                new() {Key = ServerSettingKey.GoodreadsSettings, Value = JsonSerializer.Serialize(new GoodreadsSettingsDto())},
+                new() {Key = ServerSettingKey.GoodreadsSharedShelf, Value = JsonSerializer.Serialize(new GoodreadsSharedShelfDto())},
             }.ToArray()
         ];
         Defaults.DefaultSettings = defaultSettings;

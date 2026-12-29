@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace Kavita.Services.Hardcover;
+namespace Kavita.Services.BookSync;
 
 /// <summary>
 /// The page of a book among the web links of a series or chapter, which are one text separated by commas
@@ -12,7 +12,7 @@ internal static partial class BookLink
 {
     public const string HardcoverUrl = "https://hardcover.app/books/";
     /// <summary>
-    /// Files carry the Id of a book on Goodreads, and Hardcover knows many of them
+    /// Files carry the Id of a book on Goodreads, and Hardcover knows many of these
     /// </summary>
     public const string GoodreadsUrl = "https://www.goodreads.com/book/show/";
 

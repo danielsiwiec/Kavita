@@ -76,6 +76,7 @@ export enum SettingsTabId {
   RemapRules = 'remap-rules',
   Kobo = 'kobo',
   Hardcover = 'admin-hardcover',
+  Goodreads = 'admin-goodreads',
 }
 
 export enum SettingSectionId {
@@ -281,6 +282,7 @@ export class PreferenceNavComponent implements AfterViewInit {
           new SideNavItem(SettingsTabId.Libraries, [Role.Admin]),
           new SideNavItem(SettingsTabId.Tasks, [Role.Admin]),
           new SideNavItem(SettingsTabId.Hardcover, [Role.Admin]),
+          new SideNavItem(SettingsTabId.Goodreads, [Role.Admin]),
         ]
       },
       {

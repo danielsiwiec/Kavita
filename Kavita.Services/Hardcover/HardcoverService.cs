@@ -8,12 +8,13 @@ using Kavita.API.Database;
 using Kavita.API.Services;
 using Kavita.Models.DTOs.Hardcover;
 using Kavita.Models.Entities.Enums;
+using Kavita.Services.BookSync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Kavita.Services.Hardcover;
 
-public class HardcoverService(IUnitOfWork unitOfWork, HardcoverClient client, ILogger<HardcoverService> logger) : IHardcoverService
+public class HardcoverService(BookSyncSettings settings, HardcoverClient client, ILogger<HardcoverService> logger) : IHardcoverService
 {
     private const string BearerPrefix = "Bearer ";
     /// <summary>
@@ -21,20 +22,11 @@ public class HardcoverService(IUnitOfWork unitOfWork, HardcoverClient client, IL
     /// </summary>
     private const string CatalogSearch = """query { search(query: "The Hobbit", query_type: "Book", per_page: 1, page: 1) { results } }""";
 
-    public async Task<HardcoverSettingsDto> GetSettings(CancellationToken ct = default)
-    {
-        // The repository returns the tracked setting, so a running job would never see a change
-        var setting = await unitOfWork.DataContext.ServerSetting
-            .Where(s => s.Key == ServerSettingKey.HardcoverSettings)
-            .Select(s => s.Value)
-            .SingleAsync(ct);
-
-        return JsonSerializer.Deserialize<HardcoverSettingsDto>(setting)!;
-    }
+    public Task<HardcoverSettingsDto> GetSettings(CancellationToken ct = default) => settings.GetHardcover(ct);
 
     public async Task UpdateSyncSettings(HardcoverSyncSettingsDto dto, CancellationToken ct = default)
     {
-        await Save(await GetSettings(ct) with { SyncRatings = dto.SyncRatings, SyncGenres = dto.SyncGenres, SyncWantToRead = dto.SyncWantToRead, SyncProgress = dto.SyncProgress, SyncHighlights = dto.SyncHighlights }, ct);
+        await settings.Save(await GetSettings(ct) with { SyncRatings = dto.SyncRatings, SyncGenres = dto.SyncGenres, SyncWantToRead = dto.SyncWantToRead, SyncProgress = dto.SyncProgress, SyncHighlights = dto.SyncHighlights }, ct);
     }
 
     public async Task<HardcoverKeyDto> GetKey(CancellationToken ct = default)
@@ -54,7 +46,7 @@ public class HardcoverService(IUnitOfWork unitOfWork, HardcoverClient client, IL
             }
         }
 
-        await Save(await GetSettings(ct) with { ApiKey = key }, ct);
+        await settings.Save(await GetSettings(ct) with { ApiKey = key }, ct);
 
         return ToDto(key, HardcoverKeyStatus.Accepted);
     }
@@ -83,11 +75,6 @@ public class HardcoverService(IUnitOfWork unitOfWork, HardcoverClient client, IL
     }
 
     private async Task<string> LoadKey(CancellationToken ct) => (await GetSettings(ct)).ApiKey;
-
-    private Task Save(HardcoverSettingsDto settings, CancellationToken ct)
-    {
-        return unitOfWork.SettingsRepository.UpdateSettingAsync(ServerSettingKey.HardcoverSettings, JsonSerializer.Serialize(settings), ct);
-    }
 
     private async Task<HardcoverKeyStatus> AskHardcover(string key, CancellationToken ct)
     {

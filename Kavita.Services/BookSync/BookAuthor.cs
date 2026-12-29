@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace Kavita.Services.Hardcover;
+namespace Kavita.Services.BookSync;
 
 /// <summary>
 /// The name of an author, which files write in many ways: "Herbert Brian", "King, Stephen", "Senator Bernie Sanders"

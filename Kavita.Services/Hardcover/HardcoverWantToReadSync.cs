@@ -10,6 +10,7 @@ using Kavita.Common;
 using Kavita.Models.DTOs.Hardcover;
 using Kavita.Models.Entities.Enums;
 using Kavita.Models.Entities.User;
+using Kavita.Services.BookSync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -18,7 +19,7 @@ namespace Kavita.Services.Hardcover;
 /// <summary>
 /// Keeps Want to Read the same in Kavita and on Hardcover
 /// </summary>
-public sealed class HardcoverWantToReadSync(IUnitOfWork unitOfWork, HardcoverShelf shelf, ILogger<HardcoverWantToReadSync> logger)
+public sealed class HardcoverWantToReadSync(IUnitOfWork unitOfWork, HardcoverShelf shelf, WantToReadList list, ILogger<HardcoverWantToReadSync> logger)
 {
     /// <param name="apiKey"></param>
     /// <param name="userId">Whose list in Kavita</param>
@@ -54,15 +55,11 @@ public sealed class HardcoverWantToReadSync(IUnitOfWork unitOfWork, HardcoverShe
     private async Task<HardcoverWantToReadDto> Sync(string apiKey, TrackedBooks tracked, HardcoverSharedShelfDto shared, IList<LibraryBookDto> library,
         HardcoverSyncState state, CancellationToken ct)
     {
-        var listed = await unitOfWork.DataContext.AppUser
-            .Where(u => u.Id == shared.KavitaUserId)
-            .SelectMany(u => u.WantToRead)
-            .Select(w => w.SeriesId)
-            .ToHashSetAsync(ct);
+        var listed = await list.GetSeriesIds(shared.KavitaUserId, ct);
         var plan = WantToReadPlan.Create(listed, tracked.Books, library, shared.Books, book => state.GetBook(book.ChapterId)?.Id);
 
         shared = shared with { Books = plan.Shared.ToList() };
-        await ChangeKavita(plan, shared, ct);
+        await list.Change(shared.KavitaUserId, plan, () => Save(shared, ct), ct);
         var (added, removed, failure) = await ChangeHardcover(apiKey, plan, shared, ct);
 
         logger.LogInformation(
@@ -80,24 +77,6 @@ public sealed class HardcoverWantToReadSync(IUnitOfWork unitOfWork, HardcoverShe
             AddedToHardcover = added,
             RemovedFromHardcover = removed
         };
-    }
-
-    private async Task ChangeKavita(WantToReadPlan plan, HardcoverSharedShelfDto shared, CancellationToken ct)
-    {
-        if (plan.SeriesToAdd.Count > 0 || plan.SeriesToRemove.Count > 0)
-        {
-            // Another user loaded earlier would still have the old list
-            unitOfWork.DataContext.ChangeTracker.Clear();
-            var user = await unitOfWork.DataContext.AppUser.Include(u => u.WantToRead).SingleAsync(u => u.Id == shared.KavitaUserId, ct);
-            user.WantToRead = user.WantToRead
-                .Where(w => !plan.SeriesToRemove.Contains(w.SeriesId))
-                .Concat(plan.SeriesToAdd.Select(id => new AppUserWantToRead { SeriesId = id }))
-                .ToList();
-        }
-
-        // Saves the list as well, so the two never disagree
-        await Save(shared, ct);
-        if (unitOfWork.HasChanges()) await unitOfWork.CommitAsync(ct);
     }
 
     /// <summary>

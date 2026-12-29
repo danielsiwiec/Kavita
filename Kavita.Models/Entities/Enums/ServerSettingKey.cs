@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using Kavita.Models.Attributes;
 using Kavita.Models.DTOs.Dashboard;
+using Kavita.Models.DTOs.Goodreads;
 using Kavita.Models.DTOs.Hardcover;
 using Kavita.Models.DTOs.Settings;
 
@@ -252,4 +253,18 @@ public enum ServerSettingKey
     [Description("HardcoverSharedShelf")]
     [ExportScrub(ExportScrubKind.Json, typeof(HardcoverSharedShelfDto))]
     HardcoverSharedShelf = 1003,
+    /// <summary>
+    /// A Json object of type <see cref="Kavita.Models.DTOs.Goodreads.GoodreadsSettingsDto"/>
+    /// </summary>
+    /// <remarks>Only in this fork</remarks>
+    [Description("GoodreadsSettings")]
+    [ExportScrub(ExportScrubKind.Json, typeof(GoodreadsSettingsDto))]
+    GoodreadsSettings = 1004,
+    /// <summary>
+    /// A Json object of type <see cref="Kavita.Models.DTOs.Goodreads.GoodreadsSharedShelfDto"/>
+    /// </summary>
+    /// <remarks>Only in this fork</remarks>
+    [Description("GoodreadsSharedShelf")]
+    [ExportScrub(ExportScrubKind.Json, typeof(GoodreadsSharedShelfDto))]
+    GoodreadsSharedShelf = 1005,
 }

@@ -594,26 +594,31 @@ Only the display changes. The user's own rating is stored as 0 to 5, and the ave
 
 ### Hardcover
 
-**Purpose:** Connects the default admin's library with their [Hardcover](https://hardcover.app) account. Five independent switches: **Sync Ratings** fills Kavita's own ratings with the averages on Hardcover and links to the page of each book, **Sync Genres** replaces the genres of books, **Sync Want to Read** keeps the Want to Read shelf and Want To Read the same in both directions, **Sync Reading Progress** tells Hardcover what the user is reading, how far they are, and what they finished, and **Sync Highlights** adds what the user highlights to their reading journal there. All run once a day, and the last two every hour. Works without Kavita+, and is not related to the Hardcover connection of Kavita+ under Settings > Connections. It replaced a sync with Goodreads, which has no API.
+**Purpose:** Connects the default admin's library with their [Hardcover](https://hardcover.app) account. Five independent switches: **Sync Ratings** fills Kavita's own ratings with the averages on Hardcover and links to the page of each book, **Sync Genres** replaces the genres of books, **Sync Want to Read** keeps the Want to Read shelf and Want To Read the same in both directions, **Sync Reading Progress** tells Hardcover what the user is reading, how far they are, and what they finished, and **Sync Highlights** adds what the user highlights to their reading journal there. All run once a day, and the last two every hour. Works without Kavita+, and is not related to the Hardcover connection of Kavita+ under Settings > Connections. Goodreads has a similar page with less in it, see below.
 
 **Files Added:**
-- `Kavita.Services/Hardcover/HardcoverService.cs`, `HardcoverClient.cs`, `HardcoverJson.cs` - settings and the key, and requests to the API
+- `Kavita.Services/Hardcover/HardcoverService.cs`, `HardcoverClient.cs` - the key and switches, and requests to the API
 - `Kavita.Services/Hardcover/HardcoverSyncService.cs`, `HardcoverSyncState.cs`, `HardcoverStateFile.cs` - a run of the sync, and what it remembers
-- `Kavita.Services/Hardcover/HardcoverBookFinder.cs`, `HardcoverBook.cs` - finding library books on Hardcover
-- `Kavita.Services/Hardcover/BookMatcher.cs`, `BookTitle.cs`, `BookAuthor.cs`, `BookText.cs` - whether two titles and authors are the same book
-- `Kavita.Services/Hardcover/HardcoverRatingWriter.cs`, `BookLink.cs` - ratings and links
-- `Kavita.Services/Hardcover/HardcoverGenreWriter.cs`, `GenrePicker.cs` - genres, and picking those which readers agree on
-- `Kavita.Services/Hardcover/HardcoverWantToReadSync.cs`, `WantToReadPlan.cs`, `HardcoverShelf.cs` - Want to Read: a run, deciding what to change, and the shelf
+- `Kavita.Services/Hardcover/HardcoverBookFinder.cs` - finding library books on Hardcover
+- `Kavita.Services/Hardcover/HardcoverWantToReadSync.cs`, `HardcoverShelf.cs` - Want to Read, and the shelf
 - `Kavita.Services/Hardcover/HardcoverProgressSync.cs` - reading progress
 - `Kavita.Services/Hardcover/HardcoverHighlightSync.cs`, `HardcoverJournal.cs` - highlights: a run, and the quotes in the journal
+- `Kavita.Services/BookSync/` - shared with the sync with Goodreads:
+  - `BookSyncSettings.cs`, `BookSyncState.cs`, `SyncStateFile.cs`, `SyncLock.cs` - settings, what a sync remembers, and one of them at a time
+  - `BookMatcher.cs`, `BookTitle.cs`, `BookAuthor.cs`, `BookText.cs`, `FoundBook.cs` - whether two titles and authors are the same book
+  - `RatingWriter.cs`, `BookLink.cs` - ratings and links
+  - `GenreWriter.cs`, `GenrePicker.cs` - genres, and picking those which readers agree on
+  - `WantToReadPlan.cs`, `WantToReadList.cs`, `TrackedBook.cs` - Want to Read: deciding what to change, and the list in Kavita
+  - `ReadingProgressReader.cs` - what the user is reading in Kavita
+  - `LooseJson.cs`
 - `Kavita.API/Services/IHardcoverService.cs`, `IHardcoverSyncService.cs`, `Kavita.Server/Controllers/HardcoverController.cs`
 - `Kavita.API/Repositories/ILibraryBookRepository.cs`, `Kavita.Database/Repositories/LibraryBookRepository.cs`
 - `Kavita.Models/DTOs/Hardcover/`
-- `Kavita.Services.Tests/Hardcover/`
+- `Kavita.Services.Tests/Hardcover/`, `Kavita.Services.Tests/BookSync/`
 - `UI/Web/src/app/admin/manage-hardcover/`, `_services/hardcover.service.ts`, `_models/hardcover.ts`, `_helpers/background-sync.ts`
 
 **Files Modified (upstream files, kept to a few lines each):**
-- `Kavita.Models/Entities/Enums/ServerSettingKey.cs`, `Kavita.Database/Seed.cs` - the server settings `HardcoverSettings` (1001) and `HardcoverSharedShelf` (1003). The numbers stay clear of the keys upstream adds, and 1000 belonged to Goodreads
+- `Kavita.Models/Entities/Enums/ServerSettingKey.cs`, `Kavita.Database/Seed.cs` - the server settings `HardcoverSettings` (1001) and `HardcoverSharedShelf` (1003). The numbers stay clear of the keys upstream adds, and 1000 belonged to an earlier sync with Goodreads
 - `Kavita.Services/TaskScheduler.cs`, `Kavita.Models/Constants/TaskSchedulerConstants.cs` - daily and hourly job
 - `Kavita.Services/BookService.cs` - `ApplyIdentifiers()` turns the Goodreads Id of an EPUB into a web link, which is the best way to find a book on Hardcover
 - `Kavita.Services/Extensions/ApplicationServiceExtensions.cs` - registrations
@@ -663,7 +668,7 @@ Rules 2 to 4 give up when several different books fit. Authors match in any orde
 
 #### Genres
 
-- Readers type genres freely: 650 books had 621 of them. `GenrePicker` only cleans them up a little: it splits combined ones ("Thriller & Suspense"), merges spellings ("Sci-fi", "Thrillers"), and drops words like "General". The rest is up to the readers: a genre counts when at least two of them picked it, or when 1% of the library has it. When none of a book's genres do, all of them count, as it may be the first of its kind.
+- Readers type genres freely: 650 books had 621 of them. `GenrePicker` only cleans them up a little: it splits combined ones ("Thriller & Suspense"), merges spellings ("Sci-fi", "Thrillers"), and drops words like "General" and "Ebooks". "Science Fiction Fantasy" has no separator, so it only goes away next to one of the two, and only because both are more common than it. The rest is up to the readers: a genre counts when at least two of them picked it, or when 1% of the library has it. When none of a book's genres do, all of them count, as it may be the first of its kind.
 - **There is no list of known genres, on purpose.** Matching keywords to 30 names put a book about twelve-step programs under "Programming & Tech", and could not know the genres of future books.
 - A book gets up to three, with at least a quarter of the votes of its top genre. When votes are the same, the genre that is more common in the library wins. A series gets the ones its books have most in common.
 - **New genres are locked**, or the next scan would replace them with those in the file. Genres the user locked or changed afterwards stay, and so do those of books which have none on Hardcover.
@@ -729,13 +734,74 @@ Only goes from Kavita to Hardcover, for every annotation of the user in a book, 
 
 #### Why Not These Approaches
 
-- **Goodreads** - it has no API. Ratings came from its search box, the shelf from a widget with at most 200 books, genres could not be read, and nothing could be written.
 - **Extending `WantToReadSyncService`** - it needs a Kavita+ license and talks to the Kavita+ API.
 - **`RatingService`** - it scrobbles every rating to Kavita+ providers.
 - **`ExternalRating`, where Kavita+ keeps public ratings** - Kavita only shows those with a Kavita+ license.
 - **`SeriesRepository.MatchSeriesAsync`** - matches on series name only. It missed half of the books in a test and gave wrong matches for series named after their first book.
 - **A database table or preference column** - needs a migration, which would conflict with upstream's `DataContextModelSnapshot.cs` on most rebases.
 - **`FlurlConfiguration.ConfigureClientForUrl`** - turns off TLS certificate validation.
+
+### Goodreads
+
+**Purpose:** The same as Hardcover, as far as Goodreads lets other programs. It gave out its last API key in 2020, so this reads what it shows to everyone. Four independent switches, on their own page in the settings:
+
+| | Hardcover | Goodreads |
+|---|---|---|
+| Ratings and links | Yes | Yes |
+| Genres | Yes | Yes |
+| Want to Read, from there to Kavita | Yes | Yes, up to 200 books |
+| Want to Read, from Kavita to there | Yes | Listed for the user to do |
+| Started and finished books | Yes | Listed for the user to do |
+| Reading percentage | Yes | No |
+| Highlights | Yes, as private quotes | No, quotes there are always public |
+
+It runs once a day, and also works without a Hardcover account.
+
+**Files Added:** (what it shares with Hardcover is in `Kavita.Services/BookSync/`, see there)
+- `Kavita.Services/Goodreads/GoodreadsService.cs`, `GoodreadsUserId.cs`, `GoodreadsClient.cs` - the profile and switches, and requests to the website
+- `Kavita.Services/Goodreads/GoodreadsSyncService.cs`, `GoodreadsSyncState.cs`, `GoodreadsStateFile.cs` - a run of the sync, and what it remembers
+- `Kavita.Services/Goodreads/GoodreadsBookFinder.cs` - finding library books, with the search box and the page of a book
+- `Kavita.Services/Goodreads/GoodreadsShelfReader.cs`, `GoodreadsWantToReadSync.cs` - the shelves, and Want to Read
+- `Kavita.Services/Goodreads/GoodreadsToDoList.cs`, `GoodreadsImportFile.cs` - what the user has to do on Goodreads
+- `Kavita.API/Services/IGoodreadsService.cs`, `IGoodreadsSyncService.cs`, `Kavita.Server/Controllers/GoodreadsController.cs`
+- `Kavita.Models/DTOs/Goodreads/`
+- `Kavita.Services.Tests/Goodreads/`
+- `UI/Web/src/app/admin/manage-goodreads/`, `_services/goodreads.service.ts`, `_models/goodreads.ts`
+
+**Files Modified:** the same upstream files as for Hardcover. The server settings are `GoodreadsSettings` (1004) and `GoodreadsSharedShelf` (1005).
+
+#### How to Enable
+
+Settings > Server > Goodreads. Ratings and genres need nothing else. The rest needs the address of a profile whose shelves anyone can see.
+
+#### Reading Goodreads
+
+- **The search box** (`/book/auto_complete`) knows the average rating and the author, but no genres and no ISBN. Some ISBNs always make it fail.
+- **The page of a book** comes with the data it was made from as JSON, with up to ten genres, the most popular first, and the ISBN. It is close to a megabyte. **At times Goodreads only shows pages to browsers**, with status 202 and nothing in it, which cleared after ten quiet minutes. It also answers with 503 now and then, so the next request waits for half a minute. After one bot check or three other failures in a row, a run makes do with the search, and the next one tries the missing pages again. In a trial 289 pages came through before that. So ratings never depend on it, and genres that are not known yet leave those of the book alone.
+- **Shelves** come from the widget Goodreads offers for other websites, 100 books at a time and without paging. Reading a shelf from both ends covers 200. It caches by `widget_id` and then ignores the other parameters, so this has to be a new one every time. The RSS feeds of shelves no longer exist.
+- `GoodreadsClient` says that it is Kavita, waits 1.5 seconds between requests, and never pretends to be a browser. The first run over 700 books takes half an hour to an hour, and saves as it goes. Without ratings and genres, only books the user reads or wants to are looked up.
+- `SyncLock` is only held in between, so that the sync with Hardcover does not have to wait for that.
+
+#### Ratings and Genres
+
+- **Only one service can fill them.** Turning them on for Goodreads turns them off for Hardcover, and the other way round. `BookSyncSettings` does that for both pages.
+- **The new one takes over what the other wrote** (`BookSyncState.TakeOver`): ratings, links, and the original genres. Otherwise these would look like the user's own, and stay.
+- Genres of Goodreads have no votes, but their order says who has more. `GoodreadsBookFinder` turns that into votes for `GenrePicker`, so the rest is the same as for Hardcover.
+- The sync with Hardcover replaces the links to Goodreads that came with the files. It remembers their Ids, so this one looks there as well.
+
+#### Changes for Goodreads
+
+`GoodreadsToDoList` compares Kavita with the shelves as they were last read, and the settings page shows the difference with a link to each book. A change leaves the list by itself once the shelves show it, or when the user ignores it.
+
+- Want to Read uses the same plan as Hardcover, and what that would change there goes on the list. **Of a shelf with more than 200 books, a missing one counts as still there**, so nothing is removed in Kavita for it.
+- Finished books are to be marked as read, and those of which the user has read 1% as currently reading. Reading a book again changes nothing.
+- **The import file** has the columns and dates of an export from Goodreads. It needs ISBNs, and only uses the one on the page of the book, as files can carry the one of another. When another edition is on the shelf, the book is left out, or it would be there twice. The import page does not say what it does with books that are already on another shelf.
+
+#### Why Not These Approaches
+
+- **Changing shelves for the user** - programs that do it use the cookies of a signed in browser, and imitate that browser to get past the bot check. Kavita would have to keep something that opens the whole account, and it stops working whenever Goodreads changes the check.
+- **Goodreads on the Kindle** - its own app can change shelves, but only for books from Amazon.
+- **Quotes for highlights** - anyone can see them.
 
 ### Auto Smart Filters
 

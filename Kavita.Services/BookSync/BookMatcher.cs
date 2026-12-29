@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Kavita.Models.DTOs.Hardcover;
 
-namespace Kavita.Services.Hardcover;
+namespace Kavita.Services.BookSync;
 
 /// <summary>
 /// Finds the library book with a title and author from somewhere else.

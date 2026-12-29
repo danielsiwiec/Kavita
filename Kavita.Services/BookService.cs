@@ -27,7 +27,7 @@ using Kavita.Models.Images;
 using Kavita.Models.Metadata;
 using Kavita.Models.Parser;
 using Kavita.Services.Extensions;
-using Kavita.Services.Hardcover;
+using Kavita.Services.BookSync;
 using Kavita.Services.Helpers;
 using Kavita.Services.Metadata;
 using Kavita.Services.Scanner;

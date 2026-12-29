@@ -273,18 +273,6 @@ public sealed class HardcoverGenreTests(ITestOutputHelper outputHelper) : Hardco
         return (status.BookCount, status.CheckedCount, status.GenreCount, status.HasFailed);
     }
 
-    private async Task<string> SeriesGenres(string name)
-    {
-        return Join(await Context.Series.AsNoTracking().Where(s => s.Name == name).SelectMany(s => s.Metadata.Genres).Select(g => g.Title).ToListAsync());
-    }
-
-    private async Task<string> BookGenres(string title)
-    {
-        return Join(await Context.Chapter.AsNoTracking().Where(c => c.TitleName == title).SelectMany(c => c.Genres).Select(g => g.Title).ToListAsync());
-    }
-
-    private static string Join(IEnumerable<string> genres) => string.Join(", ", genres.Order());
-
     private Task<List<string>> LockedSeries() => Context.Series.Where(s => s.Metadata.GenresLocked).Select(s => s.Name).ToListAsync();
 
     private async Task SetSeriesGenres(string name, string genre, bool isLocked)

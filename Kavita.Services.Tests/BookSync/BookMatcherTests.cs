@@ -1,7 +1,7 @@
 using Kavita.Models.DTOs.Hardcover;
-using Kavita.Services.Hardcover;
+using Kavita.Services.BookSync;
 
-namespace Kavita.Services.Tests.Hardcover;
+namespace Kavita.Services.Tests.BookSync;
 
 public class BookMatcherTests
 {

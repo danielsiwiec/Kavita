@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Kavita.Models.DTOs.Hardcover;
+using Kavita.Services.BookSync;
 
 namespace Kavita.Services.Hardcover;
 
@@ -38,9 +39,9 @@ public sealed class HardcoverBookFinder(HardcoverClient client)
     /// Looks up to <see cref="BatchSize"/> books up at once: by the Id an earlier lookup found, the Goodreads Id in their web links, and ISBN
     /// </summary>
     /// <returns>Found books by Chapter Id</returns>
-    public async Task<Dictionary<int, HardcoverBook>> FindByNumber(string apiKey, IList<LibraryBookDto> books, Func<LibraryBookDto, int?> getKnownId, CancellationToken ct = default)
+    public async Task<Dictionary<int, FoundBook>> FindByNumber(string apiKey, IList<LibraryBookDto> books, Func<LibraryBookDto, int?> getKnownId, CancellationToken ct = default)
     {
-        var found = new Dictionary<int, HardcoverBook>();
+        var found = new Dictionary<int, FoundBook>();
         await Add(ById, b => getKnownId(b)?.ToString(), (_, _) => true);
         await Add(ByGoodreadsId, b => BookLink.FindGoodreadsId(b.WebLinks), (_, _) => true);
         // Files do carry the ISBN of another book
@@ -48,7 +49,7 @@ public sealed class HardcoverBookFinder(HardcoverClient client)
 
         return found;
 
-        async Task Add(NumberQuery query, Func<LibraryBookDto, string?> getNumber, Func<LibraryBookDto, HardcoverBook, bool> isMatch)
+        async Task Add(NumberQuery query, Func<LibraryBookDto, string?> getNumber, Func<LibraryBookDto, FoundBook, bool> isMatch)
         {
             var rest = books.Where(b => !found.ContainsKey(b.ChapterId)).ToList();
             foreach (var (chapterId, book) in await FindAll(apiKey, query, rest, getNumber, isMatch, ct))
@@ -62,13 +63,13 @@ public sealed class HardcoverBookFinder(HardcoverClient client)
     /// Whether a book found by number needs no search by title. Some numbers lead to a duplicate nobody gave a genre, and some
     /// files carry the number of another book. A different title can also be a translation, so it is better than nothing
     /// </summary>
-    public static bool IsCertain(LibraryBookDto book, HardcoverBook found)
+    public static bool IsCertain(LibraryBookDto book, FoundBook found)
     {
         return found.Genres.Count > 0 && new BookTitle(GetTitle(book)).IsPlausible(new BookTitle(found.Title));
     }
 
     /// <returns>Null when it was not found</returns>
-    public async Task<HardcoverBook?> FindByTitle(string apiKey, LibraryBookDto book, CancellationToken ct = default)
+    public async Task<FoundBook?> FindByTitle(string apiKey, LibraryBookDto book, CancellationToken ct = default)
     {
         var text = $"{BookTitle.GetSearchText(GetTitle(book))} {book.Authors.FirstOrDefault()}".Trim();
         if (text.Length == 0) return null;
@@ -79,14 +80,14 @@ public sealed class HardcoverBookFinder(HardcoverClient client)
         var matches = results.GetList("hits")
             .Select(hit => hit.GetProperty("document"))
             .Where(document => IsSameBook(book, document.GetText("title"), document.GetList("author_names").Select(a => a.ToString())))
-            .Select(document => ToBook(document, document.GetList("genres").Select(genre => new HardcoverGenre(genre.ToString(), 1))))
+            .Select(document => ToBook(document, document.GetList("genres").Select(genre => new FoundGenre(genre.ToString(), 1))))
             .ToList();
 
         return matches.Find(m => m.Genres.Count > 0) ?? matches.FirstOrDefault();
     }
 
-    private async Task<Dictionary<int, HardcoverBook>> FindAll(string apiKey, NumberQuery query, List<LibraryBookDto> books, Func<LibraryBookDto, string?> getNumber,
-        Func<LibraryBookDto, HardcoverBook, bool> isMatch, CancellationToken ct)
+    private async Task<Dictionary<int, FoundBook>> FindAll(string apiKey, NumberQuery query, List<LibraryBookDto> books, Func<LibraryBookDto, string?> getNumber,
+        Func<LibraryBookDto, FoundBook, bool> isMatch, CancellationToken ct)
     {
         var numbers = books.Select(getNumber).OfType<string>().Distinct().ToList();
         if (numbers.Count == 0) return [];
@@ -120,21 +121,21 @@ public sealed class HardcoverBookFinder(HardcoverClient client)
         return isbn.Length is 10 or 13 ? isbn : null;
     }
 
-    private static HardcoverBook ToBook(JsonElement book)
+    private static FoundBook ToBook(JsonElement book)
     {
         return ToBook(book, book.TryGet("cached_tags", out var tags)
             ? tags.GetList("Genre")
-                .Select(g => new HardcoverGenre(g.GetText("tag"), g.GetNumber("count")))
+                .Select(g => new FoundGenre(g.GetText("tag"), g.GetNumber("count")))
                 .OrderByDescending(g => g.Votes)
             : []);
     }
 
-    private static HardcoverBook ToBook(JsonElement book, IEnumerable<HardcoverGenre> genres)
+    private static FoundBook ToBook(JsonElement book, IEnumerable<FoundGenre> genres)
     {
         var rating = (float) Math.Round(book.GetDecimal("rating"), 2);
         var isRated = rating > 0 && book.GetNumber("ratings_count") >= MinRatings;
 
-        return new HardcoverBook(book.GetNumber("id"), book.GetText("slug"), book.GetText("title"), book.GetNumber("users_count"),
+        return new FoundBook(book.GetNumber("id"), book.GetText("slug"), book.GetText("title"), book.GetNumber("users_count"),
             isRated ? rating : null, genres.Take(MaxGenres).ToList());
     }
 }
